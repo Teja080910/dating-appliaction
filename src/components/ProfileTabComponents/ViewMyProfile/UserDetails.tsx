@@ -39,6 +39,7 @@ import { t, useTranslation } from '../../../i18n';
 import { normalizeEnglishLevel, CANONICAL_ENGLISH_LEVELS } from '../../../utils/englishLevel';
 import { normalizeAppearance } from '../../../utils/appearance';
 import { normalizeSmoke } from '../../../utils/smoke';
+import { normalizeEthnicity } from '../../../utils/ethnicity';
 import { saveBlockedUser } from '../../../utils/types/AsyncStorage';
 import { mockStore } from '../../../mock/mockStore';
 import apiClient from '../../../api/apiClient';
@@ -1163,7 +1164,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({
             <DetailPill icon="emoticon-happy-outline" text={normalizeAppearance(resolvedProfile?.appearance || profile?.appearance || (isOwnProfile ? selectedAppearance : '')) || capitalizeLabel(normalizeTextValue(resolvedProfile?.appearance || profile?.appearance, isOwnProfile ? (selectedAppearance || '') : '')) || ''} />
           )}
           {Boolean(resolvedProfile?.ethnicity || profile?.ethnicity || (isOwnProfile && selectedEthinicity)) && (
-            <DetailPill icon="account-multiple-outline" text={capitalizeLabel(normalizeTextValue(resolvedProfile?.ethnicity || profile?.ethnicity, isOwnProfile ? (selectedEthinicity || '') : ''))} />
+            <DetailPill icon="account-multiple-outline" text={capitalizeLabel(normalizeEthnicity(normalizeTextValue(resolvedProfile?.ethnicity || profile?.ethnicity, isOwnProfile ? (selectedEthinicity || '') : '')))} />
           )}
           {Boolean(resolvedProfile?.smoke || profile?.smoke || (isOwnProfile && selectedSmoking)) && (
             <DetailPill icon="smoking" text={normalizeSmoke(resolvedProfile?.smoke || profile?.smoke || (isOwnProfile ? selectedSmoking : '')) || capitalizeLabel(normalizeTextValue(resolvedProfile?.smoke || profile?.smoke, isOwnProfile ? (selectedSmoking || '') : '')) || ''} />

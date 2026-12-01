@@ -1,6 +1,24 @@
 import Geolocation from 'react-native-geolocation-service';
 import { PermissionsAndroid, Platform } from 'react-native';
-import { t } from '../i18n';
+
+export const DEFAULT_LOCATION = { latitude: 12.7937, longitude: 77.5085 };
+
+const fetchJsonWithTimeout = async (url: string, timeoutMs = 5000): Promise<any | null> => {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(() => controller?.abort(), timeoutMs);
+
+  try {
+    const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+    if (!res.ok) {
+      return null;
+    }
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 export const checkLocationPermission = async (): Promise<boolean> => {
   if (Platform.OS === 'ios') {
@@ -62,38 +80,39 @@ export const requestLocationPermission = async () => {
 };
 
 const fetchIpLocation = async (): Promise<{ latitude: number; longitude: number } | null> => {
-  try {
-    const res = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client');
-    if (res.ok) {
-      const data = await res.json();
-      const lat = Number(data?.latitude);
-      const lng = Number(data?.longitude);
-      if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
-        return { latitude: lat, longitude: lng };
-      }
+  const data = await fetchJsonWithTimeout(
+    'https://api.bigdatacloud.net/data/reverse-geocode-client',
+  );
+  if (data) {
+    const lat = Number(data?.latitude);
+    const lng = Number(data?.longitude);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+      return { latitude: lat, longitude: lng };
     }
-  } catch {}
+  }
 
-  try {
-    const res = await fetch('https://ipapi.co/json/');
-    if (res.ok) {
-      const data = await res.json();
-      const lat = Number(data?.latitude);
-      const lng = Number(data?.longitude);
-      if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
-        return { latitude: lat, longitude: lng };
-      }
+  const fallbackData = await fetchJsonWithTimeout('https://ipapi.co/json/');
+  if (fallbackData) {
+    const lat = Number(fallbackData?.latitude);
+    const lng = Number(fallbackData?.longitude);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+      return { latitude: lat, longitude: lng };
     }
-  } catch {}
+  }
 
   return null;
 };
 
-export const getCurrentLocation = async (
+export const getBestEffortLocation = async (
   promptUser = false
-): Promise<{ latitude: number; longitude: number }> => {
+): Promise<{ latitude: number; longitude: number } | null> => {
   if (promptUser) {
-    await requestLocationPermission().catch(() => false);
+    const granted = await requestLocationPermission().catch(() => false);
+    // If the user denied GPS access, skip the native providers entirely and
+    // resolve the position from the request's IP address instead.
+    if (!granted) {
+      return fetchIpLocation();
+    }
   }
 
   // 1. Try GPS with High Accuracy
@@ -150,11 +169,14 @@ export const getCurrentLocation = async (
     } catch {
       // 3. Fallback to IP Geolocation if device GPS is off or unavailable
       const ipCoords = await fetchIpLocation();
-      if (ipCoords) {
-        return ipCoords;
-      }
-      // 4. Default fallback to Bangalore/Udayapura
-      return { latitude: 12.7937, longitude: 77.5085 };
+      return ipCoords;
     }
   }
+};
+
+export const getCurrentLocation = async (
+  promptUser = false
+): Promise<{ latitude: number; longitude: number }> => {
+  const bestEffort = await getBestEffortLocation(promptUser);
+  return bestEffort || DEFAULT_LOCATION;
 };

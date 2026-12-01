@@ -45,4 +45,31 @@ describe('Custom location search', () => {
 
     expect(results.map((item) => item.id)).toEqual(['mumbai-1']);
   });
+
+  it('measures from the selected custom city even if the backend sent an old distance', () => {
+    const staleProfile = {
+      id: 'mumbai-stale',
+      currentCity: 'Mumbai',
+      latitude: 19.076,
+      longitude: 72.8777,
+      distance: '500 km away',
+      distanceKm: 500,
+    };
+
+    expect(
+      resolveProfileDistanceKm(staleProfile, mumbaiCoords, 'Mumbai', {
+        preferLocalAnchor: true,
+      })
+    ).toBe(1);
+
+    const results = filterByRadius(
+      [staleProfile],
+      { maxDistanceKm: 50, nearMe: false },
+      mumbaiCoords,
+      'Mumbai',
+      { preferLocalAnchor: true }
+    );
+
+    expect(results.map((item) => item.id)).toEqual(['mumbai-stale']);
+  });
 });

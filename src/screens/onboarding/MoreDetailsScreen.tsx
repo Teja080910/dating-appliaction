@@ -26,6 +26,8 @@ import NetWorthSelector from '../../components/MoreInfoTabComponents/NetWorthSel
 import AppContext from '../../context/CreateGlobalStateContext';
 import { Colors, Shadows, useTheme, type ThemeColors } from '../../theme';
 import { useProfile } from '../../api/useProfile';
+import { useLocation } from '../../api/useLocation';
+import { resolveProfileLocation, shouldAutoFetchLocationForGender } from '../../utils/profileLocation';
 import {
   useUserImages,
   mapImagesToSlots,
@@ -35,10 +37,16 @@ import {
 } from '../../api/useImages';
 import apiClient from '../../api/apiClient';
 import { getAuthSession, completeOnboarding } from '../../utils/session';
+import {
+  filterOutDeletedPhotoUris,
+  findDeletedGalleryImages,
+  readDeletedPhotoUris,
+} from '../../utils/photoTombstones';
 import { useAlert } from '../../components/AlertModal';
 import { mockStore } from '../../mock/mockStore';
 import { t, useTranslation } from '../../i18n';
 import { filterSupportedLanguages } from '../../utils/languageHelper';
+import { normalizeEthnicity } from '../../utils/ethnicity';
 import { formatDateToDobString } from '../../utils/dateUtils';
 
 const MoreDetailsScreen = ({ navigation }: any) => {
@@ -71,12 +79,15 @@ const MoreDetailsScreen = ({ navigation }: any) => {
     gender: contextGender,
     authUserId,
     verifiedSelfie,
+    setLocation: setContextLocation,
+    setLocationCoords,
   } = useContext(AppContext);
 
   const [loading, setLoading] = useState(false);
   const queryClient = useQueryClient();
   const { updateUser, updateBasic, updateDetails, updatePreferences, useMyProfile, genderOrientation } = useProfile();
-  const { getAllImages, uploadImage } = useUserImages();
+  const { addLocation } = useLocation();
+  const { getAllImages, uploadImage, deleteImage } = useUserImages();
   const profileQuery = useMyProfile(undefined);
 
   useFocusEffect(
@@ -197,6 +208,13 @@ const MoreDetailsScreen = ({ navigation }: any) => {
 
       const { gender, orientation } = await resolveGenderOrientation(selected);
 
+      // Female profiles capture their current location as part of creation.
+      // `resolveProfileLocation` asks for GPS permission and transparently
+      // falls back to IP-based geolocation when it is denied/unavailable.
+      const profileLocation = shouldAutoFetchLocationForGender(gender)
+        ? await resolveProfileLocation()
+        : null;
+
       // 2. Resolve stored bio if context empty
       let storedBio = profileText;
       if (!storedBio) {
@@ -228,6 +246,17 @@ const MoreDetailsScreen = ({ navigation }: any) => {
           // ignore
         }
       }
+
+      // Never carry a photo the user explicitly removed back into the profile.
+      // Context/storage can be rehydrated after removal, so filter every
+      // source through the deletion tombstones before saving.
+      const deletionUid =
+        authSession?.userId || (await AsyncStorage.getItem('userId'));
+      const deletedPhotoUris = await readDeletedPhotoUris(deletionUid);
+      availableImages = filterOutDeletedPhotoUris(
+        availableImages,
+        deletedPhotoUris,
+      );
 
       const uploadableImages = availableImages.filter(
         (image): image is string =>
@@ -262,6 +291,7 @@ const MoreDetailsScreen = ({ navigation }: any) => {
       // Store canonical values so profile display and Search Settings match.
       const englishLevels = ['Basic', 'Medium', 'Good', 'Very Good'];
       const englishLevelStr = englishLevels[englishSkillLevel || 0] || 'Basic';
+      const ethnicityStr = normalizeEthnicity(selectedEthinicity);
 
       const storedSelfie = (await AsyncStorage.getItem('@selfie_verified')) === 'true';
       const isSelfieVerified = Boolean(verifiedSelfie || storedSelfie);
@@ -285,7 +315,7 @@ const MoreDetailsScreen = ({ navigation }: any) => {
         bodyType: normalizeTextValue(selectedBodyType, t('profile.userdetails.slim')),
         height: Number(height) || 165,
         englishLevel: englishLevelStr,
-        ethnicity: normalizeTextValue(selectedEthinicity, t('profile.userdetails.other')),
+        ethnicity: normalizeTextValue(ethnicityStr, t('profile.userdetails.other')),
         lookingFor: normalizeJoinedValues(selectedLookingFor, t('profile.userdetails.relationship')),
         smoke: normalizeTextValue(selectedSmoking, t('profile.userdetails.no')),
         drink: normalizeTextValue(selectedDrinking, t('profile.userdetails.no')),
@@ -295,6 +325,18 @@ const MoreDetailsScreen = ({ navigation }: any) => {
         photos: availableImages,
         verifiedSelfie: isSelfieVerified,
         selfieVerified: isSelfieVerified,
+        ...(profileLocation
+          ? {
+              city: profileLocation.city,
+              currentCity: profileLocation.city,
+              state: profileLocation.state,
+              country: profileLocation.country,
+              latitude: profileLocation.latitude,
+              longitude: profileLocation.longitude,
+              lat: profileLocation.latitude,
+              lng: profileLocation.longitude,
+            }
+          : {}),
       };
 
       // 5. Build Details and Prefs Payloads
@@ -304,7 +346,7 @@ const MoreDetailsScreen = ({ navigation }: any) => {
         bodyType: selectedBodyType || '',
         height: Number(height) || 165,
         englishLevel: englishLevelStr,
-        ethnicity: selectedEthinicity || '',
+        ethnicity: ethnicityStr,
         kidCount: selectedKids || '',
         netWorth: selectedNetWorth || '',
       };
@@ -313,7 +355,7 @@ const MoreDetailsScreen = ({ navigation }: any) => {
         lookingFor: normalizeJoinedValues(selectedLookingFor, t('profile.userdetails.relationship')),
         smoke: selectedSmoking || '',
         drink: selectedDrinking || '',
-        ethnicity: selectedEthinicity || '',
+        ethnicity: ethnicityStr,
       };
 
       // 6. Save persistent locals and mockStore
@@ -331,7 +373,7 @@ const MoreDetailsScreen = ({ navigation }: any) => {
         ['@amara_height', String(profileData.height)],
         ['@amara_appearance', selectedAppearance || ''],
         ['@amara_body_type', selectedBodyType || ''],
-        ['@amara_ethnicity', selectedEthinicity || ''],
+        ['@amara_ethnicity', ethnicityStr],
         ['@amara_smoking', selectedSmoking || ''],
         ['@amara_drinking', selectedDrinking || ''],
         ['@amara_looking_for', JSON.stringify(selectedLookingFor || [])],
@@ -341,6 +383,25 @@ const MoreDetailsScreen = ({ navigation }: any) => {
         ['@amara_net_worth', selectedNetWorth || ''],
       ];
 
+      if (profileLocation) {
+        localEntries.push(
+          ['@amara_user_city', profileLocation.city],
+          ['@amara_user_country', profileLocation.country],
+          ['userCity', profileLocation.city],
+          ['userCountry', profileLocation.country],
+          ['userState', profileLocation.state],
+          ['userLat', String(profileLocation.latitude)],
+          ['userLng', String(profileLocation.longitude)],
+          [
+            '@amara_active_location_coords',
+            JSON.stringify({
+              lat: profileLocation.latitude,
+              lng: profileLocation.longitude,
+            }),
+          ],
+        );
+      }
+
       // Keep the user-scoped DOB in sync with the global one so account
       // switching/offline reads never diverge (Edit Profile writes both).
       if (onboardingUid) {
@@ -348,6 +409,14 @@ const MoreDetailsScreen = ({ navigation }: any) => {
       }
 
       await AsyncStorage.multiSet(localEntries);
+
+      if (profileLocation) {
+        setContextLocation?.(`${profileLocation.city}, ${profileLocation.country}`);
+        setLocationCoords?.({
+          latitude: profileLocation.latitude,
+          longitude: profileLocation.longitude,
+        });
+      }
 
       try {
         const uid = onboardingUid;
@@ -432,6 +501,37 @@ const MoreDetailsScreen = ({ navigation }: any) => {
             }
           }
 
+          // A photo removed during onboarding must be deleted from the server
+          // gallery too. The earlier removal may have happened before the
+          // backend image id was available, so reconcile against the live
+          // gallery now that the account definitely exists.
+          if (uid && deletedPhotoUris.length > 0) {
+            try {
+              const gallery = await getAllImages.mutateAsync(String(uid));
+              const staleGalleryImages = findDeletedGalleryImages(
+                Array.isArray(gallery) ? gallery : [],
+                deletedPhotoUris,
+              );
+
+              if (staleGalleryImages.length > 0) {
+                await Promise.allSettled(
+                  staleGalleryImages.map((image) =>
+                    deleteImage.mutateAsync({
+                      imageId: image.id ?? image.imageUrl,
+                      imageUrl: image.imageUrl,
+                      userId: String(uid),
+                    }),
+                  ),
+                );
+              }
+            } catch (cleanupError) {
+              console.warn(
+                '[MoreDetails] Failed to reconcile removed onboarding photos:',
+                cleanupError,
+              );
+            }
+          }
+
           // Persist via both combined setup and granular update endpoints
           await Promise.allSettled([
             updateUser.mutateAsync({
@@ -465,6 +565,25 @@ const MoreDetailsScreen = ({ navigation }: any) => {
               userId: uid ? String(uid) : undefined,
               ...prefsPayload,
             }),
+            ...(profileLocation
+              ? [
+                  addLocation.mutateAsync({
+                    city: profileLocation.city,
+                    state: profileLocation.state,
+                    country: profileLocation.country,
+                    lat: profileLocation.latitude,
+                    lng: profileLocation.longitude,
+                  }),
+                  apiClient.put('/profile/update', {
+                    userId: uid ? String(uid) : undefined,
+                    city: profileLocation.city,
+                    country: profileLocation.country,
+                    state: profileLocation.state,
+                    latitude: profileLocation.latitude,
+                    longitude: profileLocation.longitude,
+                  }),
+                ]
+              : []),
           ]);
 
           // Invalidate and refetch cached profile queries

@@ -27,6 +27,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import Icon from "react-native-vector-icons/Feather";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import apiClient, { getAbsoluteUrl, isApiHostedUrl } from "../../api/apiClient";
+import { readDeletedPhotoUris } from "../../utils/photoTombstones";
 import { useConnection } from "../../api/useConnection";
 import { useSubscription } from "../../api/useSubscription";
 import { useUserImages } from "../../api/useImages";
@@ -458,13 +459,8 @@ const ViewMyProfileScreen = () => {
     try {
       const activeUid = myId || (await getUserId().catch(() => null));
       if (activeUid) {
-        const raw = await AsyncStorage.getItem(`deleted_photos_${activeUid}`);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            setDeletedUris(parsed.map(String));
-          }
-        }
+        const combined = await readDeletedPhotoUris(activeUid);
+        setDeletedUris(combined.map(String));
       }
     } catch {}
   }, [myId]);

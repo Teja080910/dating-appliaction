@@ -95,4 +95,35 @@ describe('Search Radius Filter Verification', () => {
     expect(resolveProfileDistance(mockProfiles[1], userLocationHyderabad, 'Hyderabad')).toBe('15 km away');
     expect(resolveProfileDistance(mockProfiles[2], userLocationHyderabad, 'Hyderabad')).toBe('80 km away');
   });
+
+  test('near-me strict mode excludes profiles with no real location data', () => {
+    const unknownProfile = { id: 'unknown', name: 'No location' };
+    const filters = { maxDistanceKm: 50, worldwide: false };
+
+    expect(
+      resolveProfileDistanceKm(unknownProfile, userLocationHyderabad, null, { strict: true })
+    ).toBeNull();
+
+    const results = filterByRadius(
+      [...mockProfiles, unknownProfile],
+      filters,
+      userLocationHyderabad,
+      null,
+      { strict: true }
+    );
+
+    expect(results.map((r: any) => r.id)).toEqual(['p1', 'p2']);
+  });
+
+  test('near-me keeps profiles with real city coordinates when GPS is the anchor', () => {
+    const results = filterByRadius(
+      mockProfiles,
+      { maxDistanceKm: 50, worldwide: false, nearMe: true },
+      { latitude: 17.385, longitude: 78.4867 },
+      null,
+      { strict: true }
+    );
+
+    expect(results.map((r: any) => r.id)).toEqual(['p1', 'p2']);
+  });
 });

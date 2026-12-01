@@ -3,6 +3,7 @@ import { Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNavigation, CommonActions } from '@react-navigation/native';
 import AppContext from '../../../context/CreateGlobalStateContext';
+import { navigationRef } from '../../../utils/navigationHelper';
 import { Colors, Spacing } from '../../../theme';
 import { t, useTranslation } from '../../../i18n';
 
@@ -16,12 +17,16 @@ const Logout = () => {
       await logout();
       setLogin?.(false);
       setAuthUserId?.(null);
-      navigation.dispatch(
-        CommonActions.reset({
-          index: 0,
-          routes: [{ name: 'Login' }],
-        })
-      );
+      if (navigationRef.isReady()) {
+        navigationRef.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Login' }] }));
+      } else {
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{ name: 'Login' }],
+          })
+        );
+      }
     } catch (error) {
       console.error('Error logging out:', error);
     }

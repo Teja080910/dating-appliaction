@@ -7,7 +7,8 @@ import { getGender } from '../../utils/types/AsyncStorage';
 import UserList from '../../components/HomeTabComponents/UserList';
 import HomeHeader from '../../components/HomeTabComponents/HomeHeader';
 import { Colors, useTheme } from '../../theme';
-import { getCurrentLocation } from '../../utils/geolocation';
+import { getBestEffortLocation } from '../../utils/geolocation';
+import { reverseGeocodeCoordinates } from '../../utils/reverseGeocode';
 import RequestsInboxScreen from '../RequestsTab/RequestsInboxScreen';
 import apiClient from '../../api/apiClient';
 import { getUserId } from '../../utils/sessionHelper';
@@ -158,33 +159,81 @@ const HomeScreen = () => {
     };
   }, [setOppositeGender]);
 
-  useEffect(() => {
-    const fetchLocation = async () => {
-      try {
-        const location = await getCurrentLocation();
-        setUserLocation(location);
-        if (location?.latitude && location?.longitude) {
-          const uid = await getUserId();
-          if (uid) {
-            apiClient.post(
-              '/location/add',
-              {
-                userId: uid,
+  // Refresh the physical position every time Discover becomes visible. This
+  // keeps distance calculations correct after resetting filters or returning
+  // from another screen.
+  useFocusEffect(
+    useCallback(() => {
+      let isMounted = true;
+      const fetchLocation = async () => {
+        try {
+          const location = await getBestEffortLocation();
+          if (!isMounted) return;
+          if (!location) {
+            setUserLocation((prev) => (prev === null ? prev : null));
+            return;
+          }
+          setUserLocation((prev) => {
+            if (
+              prev &&
+              Math.abs(prev.latitude - location.latitude) < 0.0001 &&
+              Math.abs(prev.longitude - location.longitude) < 0.0001
+            ) {
+              // Avoid re-triggering the Discover fetch when the position has
+              // not meaningfully changed.
+              return prev;
+            }
+            return location;
+          });
+          // Cache the physical position so the first render on the next launch
+          // can show real distances instead of falling back to city names.
+          AsyncStorage.multiSet([
+            ['userLat', String(location.latitude)],
+            ['userLng', String(location.longitude)],
+            [
+              '@amara_last_physical_coords',
+              JSON.stringify({
                 latitude: location.latitude,
                 longitude: location.longitude,
-                lat: location.latitude,
-                lng: location.longitude,
-              },
-              { params: { userId: uid } }
-            ).catch(() => null);
+              }),
+            ],
+          ]).catch(() => {});
+          if (location?.latitude && location?.longitude) {
+            const uid = await getUserId();
+            if (uid && isMounted) {
+              // Keep the city/state/country populated so periodic location
+              // refreshes do not replace the profile location with coords only.
+              const address = await reverseGeocodeCoordinates(
+                location.latitude,
+                location.longitude,
+              ).catch(() => null);
+
+              apiClient.post(
+                '/location/add',
+                {
+                  userId: uid,
+                  city: address?.city,
+                  state: address?.state,
+                  country: address?.country,
+                  latitude: location.latitude,
+                  longitude: location.longitude,
+                  lat: location.latitude,
+                  lng: location.longitude,
+                },
+                { params: { userId: uid } }
+              ).catch(() => null);
+            }
           }
+        } catch {
+          // Location permission denied or unavailable
         }
-      } catch {
-        // Location permission denied or unavailable
-      }
-    };
-    fetchLocation();
-  }, []);
+      };
+      fetchLocation();
+      return () => {
+        isMounted = false;
+      };
+    }, [])
+  );
 
   useFocusEffect(
     useCallback(() => {

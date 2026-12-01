@@ -24,6 +24,7 @@ import { useAlert } from '../../components/AlertModal';
 import { getUserFriendlyMessage } from '../../utils/userFriendlyMessages';
 import { t, useTranslation } from '../../i18n';
 import { filterSupportedLanguages } from '../../utils/languageHelper';
+import { normalizeEthnicity } from '../../utils/ethnicity';
 
 const HIDDEN_PROFILE_LANGUAGES = new Set(['telugu']);
 const HIDDEN_LOOKING_FOR_VALUES = new Set(['long-term relationship', 'friendship']);
@@ -123,7 +124,7 @@ const MoreInfoScreen = () => {
           }
           if (key === '@amara_appearance') setSelectedAppearance(val);
           if (key === '@amara_body_type') setSelectedBodyType(val);
-          if (key === '@amara_ethnicity') setSelectedEthinicity(val);
+          if (key === '@amara_ethnicity') setSelectedEthinicity(normalizeEthnicity(val));
           if (key === '@amara_smoking') setSelectedSmoking(val);
           if (key === '@amara_english_level') {
             const lvl = Number(val);
@@ -245,7 +246,7 @@ const MoreInfoScreen = () => {
       setSelectedLanguages(visibleLanguages);
     }
     if (profile.ethnicity) {
-      setSelectedEthinicity(profile.ethnicity);
+      setSelectedEthinicity(normalizeEthnicity(profile.ethnicity));
     }
     if (profile.smoke) {
       setSelectedSmoking(profile.smoke);
@@ -278,7 +279,7 @@ const MoreInfoScreen = () => {
     if (profile.height) storageUpdates.push(['@amara_height', String(profile.height)]);
     if (profile.appearance) storageUpdates.push(['@amara_appearance', profile.appearance]);
     if (profile.bodyType) storageUpdates.push(['@amara_body_type', profile.bodyType]);
-    if (profile.ethnicity) storageUpdates.push(['@amara_ethnicity', profile.ethnicity]);
+    if (profile.ethnicity) storageUpdates.push(['@amara_ethnicity', normalizeEthnicity(profile.ethnicity)]);
     if (profile.smoke) storageUpdates.push(['@amara_smoking', profile.smoke]);
     if (visibleLookingFor.length > 0) storageUpdates.push(['@amara_looking_for', JSON.stringify(visibleLookingFor)]);
     if (visibleLanguages.length > 0) storageUpdates.push(['@amara_languages', JSON.stringify(visibleLanguages)]);
@@ -310,6 +311,7 @@ const MoreInfoScreen = () => {
       const lookingForStr = (Array.isArray(selectedLookingFor) ? selectedLookingFor : [])
         .filter((item) => item && !HIDDEN_LOOKING_FOR_VALUES.has(String(item).trim().toLowerCase()))
         .join(', ');
+      const ethnicityStr = normalizeEthnicity(selectedEthinicity);
 
       const detailsPayload = {
         language: languageStr,
@@ -317,7 +319,7 @@ const MoreInfoScreen = () => {
         bodyType: selectedBodyType || '',
         height: Number(height) || 0,
         englishLevel: englishLevelStr,
-        ethnicity: selectedEthinicity || '',
+        ethnicity: ethnicityStr,
         kidCount: selectedKids || '',
         netWorth: selectedNetWorth || '',
       };
@@ -325,7 +327,7 @@ const MoreInfoScreen = () => {
       const prefsPayload = {
         lookingFor: lookingForStr,
         smoke: selectedSmoking || '',
-        ethnicity: selectedEthinicity || '',
+        ethnicity: ethnicityStr,
       };
 
       // 1. Immediately save to AsyncStorage so local state is guaranteed persistent
@@ -333,7 +335,7 @@ const MoreInfoScreen = () => {
         ['@amara_height', String(height || '')],
         ['@amara_appearance', selectedAppearance || ''],
         ['@amara_body_type', selectedBodyType || ''],
-        ['@amara_ethnicity', selectedEthinicity || ''],
+        ['@amara_ethnicity', ethnicityStr],
         ['@amara_smoking', selectedSmoking || ''],
         ['@amara_looking_for', JSON.stringify(selectedLookingFor || [])],
         ['@amara_languages', JSON.stringify(selectedLanguages || [])],

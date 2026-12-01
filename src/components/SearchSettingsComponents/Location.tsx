@@ -338,14 +338,15 @@ const Location: React.FC<LocationProps> = ({ onNearMeSelected }) => {
         ["userLng", String(coords.longitude)],
       ]).catch(() => {});
 
-      // Sync with backend
-      addLocation.mutate({
+      // Sync with backend. Await it so the next search already uses this
+      // location instead of briefly showing distances from the old one.
+      await addLocation.mutateAsync({
         city: nearest ? nearest.name : "",
         state: nearest ? nearest.fullAddress.split(",")[1]?.trim() || "" : "",
         country: "India",
         lat: coords.latitude,
         lng: coords.longitude,
-      });
+      }).catch(() => null);
 
       onNearMeSelected?.();
 
@@ -388,13 +389,13 @@ const Location: React.FC<LocationProps> = ({ onNearMeSelected }) => {
     await persistActiveCoords({ lat: item.lat, lng: item.lng });
     await AsyncStorage.setItem(STORAGE_ACTIVE_LOCATION_TYPE, "custom");
 
-    addLocation.mutate({
+    await addLocation.mutateAsync({
       city: item.name,
       state: "",
       country: "",
       lat: item.lat,
       lng: item.lng,
-    });
+    }).catch(() => null);
 
     setLocationModalVisible(false);
     setIsMapVisible(false);
@@ -444,13 +445,13 @@ const Location: React.FC<LocationProps> = ({ onNearMeSelected }) => {
     await AsyncStorage.setItem(STORAGE_ACTIVE_LOCATION_TYPE, "custom");
 
     // Sync with backend
-    addLocation.mutate({
+    await addLocation.mutateAsync({
       city: locName,
       state: "",
       country: "",
       lat,
       lng,
-    });
+    }).catch(() => null);
 
     setIsMapVisible(false);
     setLocationModalVisible(false);

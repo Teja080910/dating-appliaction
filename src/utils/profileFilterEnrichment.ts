@@ -1,5 +1,6 @@
 import apiClient from '../api/apiClient';
 import { normalizeProfile } from '../api/useProfile';
+import { isSameUserId } from './sessionState';
 
 /**
  * `/search` returns UserSearchResponse, which does not include englishLevel or
@@ -9,9 +10,10 @@ import { normalizeProfile } from '../api/useProfile';
 interface FilterMeta {
   englishLevel: string;
   ethnicity: string;
+  language: string;
 }
 
-const EMPTY_META: FilterMeta = { englishLevel: '', ethnicity: '' };
+const EMPTY_META: FilterMeta = { englishLevel: '', ethnicity: '', language: '' };
 const metaCache = new Map<string, FilterMeta>();
 const inFlight = new Map<string, Promise<FilterMeta>>();
 
@@ -34,14 +36,24 @@ const fetchMeta = async (uid: string): Promise<FilterMeta> => {
         .catch(() => apiClient.get(`/profile/get/${uid}`));
 
       const profile = normalizeProfile(res?.data);
+      const resolvedProfileId = String(profile?.userId ?? profile?.id ?? '').trim();
+      // Guard against endpoints that silently return the authenticated user
+      // instead of the requested candidate. Merging the wrong profile would
+      // make ethnicity/englishLevel filters match against the wrong person.
+      if (resolvedProfileId && !isSameUserId(resolvedProfileId, uid)) {
+        return EMPTY_META;
+      }
+
       const meta: FilterMeta = {
         englishLevel: String(profile?.englishLevel || '').trim(),
         ethnicity: String(profile?.ethnicity || '').trim(),
+        language: String(profile?.language || '').trim(),
       };
       metaCache.set(uid, meta);
       return meta;
     } catch {
-      metaCache.set(uid, EMPTY_META);
+      // Do not cache failures: a transient network/auth error must not make
+      // these profiles permanently invisible to the active filter.
       return EMPTY_META;
     } finally {
       inFlight.delete(uid);
@@ -70,10 +82,10 @@ const mapWithConcurrency = async <T, R>(
 
 export const enrichProfilesWithFilterFields = async (
   items: any[],
-  need: { english?: boolean; ethnicity?: boolean }
+  need: { english?: boolean; ethnicity?: boolean; language?: boolean }
 ): Promise<any[]> => {
   if (!Array.isArray(items) || items.length === 0) return items;
-  if (!need.english && !need.ethnicity) return items;
+  if (!need.english && !need.ethnicity && !need.language) return items;
 
   const indicesByUid = new Map<string, number[]>();
 
@@ -83,8 +95,16 @@ export const enrichProfilesWithFilterFields = async (
     const missingEnglish =
       need.english && !String(profile?.englishLevel ?? item?.englishLevel ?? '').trim();
     const missingEthnicity =
-      need.ethnicity && !String(profile?.ethnicity ?? item?.ethnicity ?? '').trim();
-    if (!missingEnglish && !missingEthnicity) return;
+      need.ethnicity &&
+      !String(
+        profile?.ethnicity ?? profile?.race ?? item?.ethnicity ?? item?.race ?? ''
+      ).trim();
+    const missingLanguage =
+      need.language &&
+      !String(profile?.language ?? item?.language ?? '').trim() &&
+      !(Array.isArray(profile?.languages ?? item?.languages) &&
+        (profile?.languages ?? item?.languages).length > 0);
+    if (!missingEnglish && !missingEthnicity && !missingLanguage) return;
 
     const uid = resolveUid(item);
     if (!uid) return;
@@ -99,22 +119,25 @@ export const enrichProfilesWithFilterFields = async (
   try {
     await mapWithConcurrency([...indicesByUid.keys()], 8, async (uid) => {
     const meta = await fetchMeta(uid);
-    if (!meta.englishLevel && !meta.ethnicity) return;
+    if (!meta.englishLevel && !meta.ethnicity && !meta.language) return;
 
     for (const index of indicesByUid.get(uid) || []) {
       const item = items[index];
       const mergedEnglish = item?.englishLevel || meta.englishLevel;
       const mergedEthnicity = item?.ethnicity || meta.ethnicity;
+      const mergedLanguage = item?.language || meta.language;
       items[index] = {
         ...item,
         ...(mergedEnglish ? { englishLevel: mergedEnglish } : {}),
         ...(mergedEthnicity ? { ethnicity: mergedEthnicity } : {}),
+        ...(mergedLanguage ? { language: mergedLanguage } : {}),
         ...(item?.profile && typeof item.profile === 'object'
           ? {
               profile: {
                 ...item.profile,
                 ...(mergedEnglish ? { englishLevel: item.profile.englishLevel || mergedEnglish } : {}),
                 ...(mergedEthnicity ? { ethnicity: item.profile.ethnicity || mergedEthnicity } : {}),
+                ...(mergedLanguage ? { language: item.profile.language || mergedLanguage } : {}),
               },
             }
           : {}),

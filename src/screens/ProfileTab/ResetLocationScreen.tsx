@@ -14,7 +14,6 @@ import Feather from 'react-native-vector-icons/Feather';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import axios from 'axios';
 
 import { useTheme, ThemeColors } from '../../theme';
 import { useTranslation } from '../../i18n';
@@ -22,133 +21,11 @@ import { useAlert } from '../../components/AlertModal';
 import AppContext from '../../context/CreateGlobalStateContext';
 import { useLocation } from '../../api/useLocation';
 import { getCurrentLocation } from '../../utils/geolocation';
+import { reverseGeocodeCoordinates } from '../../utils/reverseGeocode';
 import apiClient from '../../api/apiClient';
 
 const STORAGE_CITY = '@amara_user_city';
 const STORAGE_COUNTRY = '@amara_user_country';
-
-// Known landmark cities fallback
-const FALLBACK_CITIES = [
-  { name: 'Udayapura', state: 'Karnataka', country: 'India', lat: 12.7937, lng: 77.5085 },
-  { name: 'Bengaluru', state: 'Karnataka', country: 'India', lat: 12.9716, lng: 77.5946 },
-  { name: 'Mumbai', state: 'Maharashtra', country: 'India', lat: 19.076, lng: 72.8777 },
-  { name: 'Delhi', state: 'Delhi', country: 'India', lat: 28.7041, lng: 77.1025 },
-  { name: 'Hyderabad', state: 'Telangana', country: 'India', lat: 17.385, lng: 78.4867 },
-  { name: 'Chennai', state: 'Tamil Nadu', country: 'India', lat: 13.0827, lng: 80.2707 },
-  { name: 'Kolkata', state: 'West Bengal', country: 'India', lat: 22.5726, lng: 88.3639 },
-  { name: 'Pune', state: 'Maharashtra', country: 'India', lat: 18.5204, lng: 73.8567 },
-  { name: 'London', state: 'England', country: 'United Kingdom', lat: 51.5074, lng: -0.1278 },
-  { name: 'New York', state: 'NY', country: 'United States', lat: 40.7128, lng: -74.006 },
-  { name: 'Dubai', state: 'Dubai', country: 'United Arab Emirates', lat: 25.2048, lng: 55.2708 },
-];
-
-const calculateDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-};
-
-const findNearestFallbackCity = (lat: number, lng: number) => {
-  let nearest = FALLBACK_CITIES[0];
-  let minDistance = Infinity;
-
-  for (const c of FALLBACK_CITIES) {
-    const dist = calculateDistanceKm(lat, lng, c.lat, c.lng);
-    if (dist < minDistance) {
-      minDistance = dist;
-      nearest = c;
-    }
-  }
-
-  return nearest;
-};
-
-const reverseGeocodeCoordinates = async (
-  lat: number,
-  lng: number
-): Promise<{ city: string; country: string; state: string }> => {
-  // 1. Try BigDataCloud Client Reverse Geocoding API (Fast, reliable, doesn't block mobile apps)
-  try {
-    const res = await axios.get(
-      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`,
-      { timeout: 4000 }
-    );
-    if (res.data) {
-      const city =
-        res.data.city ||
-        res.data.locality ||
-        res.data.localityInfo?.administrative?.[2]?.name ||
-        res.data.localityInfo?.administrative?.[1]?.name ||
-        '';
-      const country = res.data.countryName || 'India';
-      const state = res.data.principalSubdivision || '';
-      if (city) {
-        return { city, country, state };
-      }
-    }
-  } catch {}
-
-  // 2. Try Nominatim reverse API
-  try {
-    const res = await axios.get(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14&addressdetails=1`,
-      {
-        timeout: 4000,
-        headers: { 'User-Agent': 'AmaraApp/1.0' },
-      }
-    );
-    const address = res.data?.address;
-    if (address) {
-      const city =
-        address.suburb ||
-        address.village ||
-        address.town ||
-        address.city ||
-        address.county ||
-        address.state_district ||
-        '';
-      const country = address.country || 'India';
-      const state = address.state || '';
-      if (city) {
-        return { city, country, state };
-      }
-    }
-  } catch {}
-
-  // 3. Try Photon reverse API
-  try {
-    const res = await axios.get(
-      `https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}`,
-      { timeout: 3000 }
-    );
-    const feature = res.data?.features?.[0];
-    if (feature?.properties) {
-      const props = feature.properties;
-      const city = props.name || props.city || props.district || '';
-      const country = props.country || 'India';
-      const state = props.state || '';
-      if (city) {
-        return { city, country, state };
-      }
-    }
-  } catch {}
-
-  // 4. Fallback to nearest landmark city
-  const nearest = findNearestFallbackCity(lat, lng);
-  return {
-    city: nearest.name,
-    country: nearest.country,
-    state: nearest.state,
-  };
-};
 
 const ResetLocationScreen: React.FC = () => {
   const navigation = useNavigation<any>();

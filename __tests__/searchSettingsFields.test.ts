@@ -53,6 +53,22 @@ describe('Search Settings fields filter candidates', () => {
     expect(matchesSearchFilters(profile, { isFilterActive: true, ethnicity: ['African'] })).toBe(false);
   });
 
+  it('reads the ethnicity value from a "race" field when present', () => {
+    const raceProfile = { ...profile, ethnicity: undefined, race: 'South Asian' };
+    expect(
+      matchesSearchFilters(raceProfile, { isFilterActive: true, ethnicity: ['South Asian'] })
+    ).toBe(true);
+  });
+
+  it('keeps profiles with unknown ethnicity instead of emptying the feed', () => {
+    expect(
+      matchesSearchFilters(
+        { name: 'No ethnicity', age: 28 },
+        { isFilterActive: true, ethnicity: ['Asian'] }
+      )
+    ).toBe(true);
+  });
+
   it('filters by looking for', () => {
     expect(matchesSearchFilters(profile, { isFilterActive: true, lookingFor: ['Relationship'] })).toBe(true);
     expect(matchesSearchFilters(profile, { isFilterActive: true, lookingFor: ['Casual'] })).toBe(false);

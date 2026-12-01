@@ -136,6 +136,52 @@ const hashString = (val: string): number => {
   return Math.abs(hash);
 };
 
+export interface DistanceResolveOptions {
+  /**
+   * When true, profiles whose distance cannot be computed from real
+   * coordinates/city data return null instead of a deterministic placeholder.
+   * "Search near me" uses this so unrelated profiles are not shown as nearby.
+   */
+  strict?: boolean;
+  /**
+   * When true, the active search anchor (custom city coordinates or device
+   * GPS) takes priority over a backend-supplied distance/distanceKm. This keeps
+   * the displayed distance aligned with the location the user selected.
+   */
+  preferLocalAnchor?: boolean;
+  /**
+   * When true, a backend-supplied distance/distanceKm is ignored. Used when the
+   * client has no reliable physical anchor, so a stale server distance is not
+   * shown as if it were real.
+   */
+  ignoreBackendDistance?: boolean;
+}
+
+const resolveProfileCoords = (profile: any, targetProfile: any) => {
+  const lat = Number(profile?.latitude ?? profile?.lat ?? targetProfile?.latitude ?? targetProfile?.lat);
+  const lng = Number(profile?.longitude ?? profile?.lng ?? targetProfile?.longitude ?? targetProfile?.lng);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0) {
+    return { lat, lng };
+  }
+  const city = profile?.currentCity || profile?.city || targetProfile?.currentCity || targetProfile?.city;
+  return getCityCoords(city);
+};
+
+const resolveActiveAnchor = (
+  userLocation?: { latitude?: number; longitude?: number } | null,
+  userCity?: string | null
+) => {
+  const selectedCityCoords = getCityCoords(resolveUserCity(userCity));
+  if (selectedCityCoords) return selectedCityCoords;
+
+  const lat = Number(userLocation?.latitude);
+  const lng = Number(userLocation?.longitude);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0) {
+    return { lat, lng };
+  }
+  return null;
+};
+
 /**
  * Resolves the numeric distance in kilometers for a profile.
  * Returns null if distance cannot be determined.
@@ -143,10 +189,23 @@ const hashString = (val: string): number => {
 export const resolveProfileDistanceKm = (
   targetProfile: any,
   userLocation?: { latitude?: number; longitude?: number } | null,
-  userCity?: string | null
+  userCity?: string | null,
+  options?: DistanceResolveOptions
 ): number | null => {
   if (!targetProfile) return null;
   const profile = targetProfile?.profile || targetProfile;
+
+  if (options?.preferLocalAnchor) {
+    const anchor = resolveActiveAnchor(userLocation, userCity);
+    const profileCoords = resolveProfileCoords(profile, targetProfile);
+    if (anchor && profileCoords) {
+      const localKm = calculateDistanceKm(anchor.lat, anchor.lng, profileCoords.lat, profileCoords.lng);
+      const myCity = resolveUserCity(userCity);
+      const pCity = profile?.currentCity || profile?.city || targetProfile?.currentCity || targetProfile?.city;
+      const isSameCity = Boolean(myCity && pCity && myCity.toLowerCase().trim() === pCity.toLowerCase().trim());
+      return isSameCity && localKm <= 1 ? 1 : localKm;
+    }
+  }
 
   // 1. Check direct distance / distanceKm on profile
   const rawDist = profile?.distance ?? profile?.distanceKm ?? targetProfile?.distance ?? targetProfile?.distanceKm;
@@ -210,6 +269,12 @@ export const resolveProfileDistanceKm = (
     return 1;
   }
 
+  // Strict consumers (e.g. "Search near me") must not receive a synthetic
+  // proximity value for profiles with no real location data.
+  if (options?.strict) {
+    return null;
+  }
+
   // 4. Proximity distance when user location is active
   if (Number.isFinite(uLat) && Number.isFinite(uLng) && uLat !== 0) {
     const seed = String(profile?.id || profile?.userId || targetProfile?.id || targetProfile?.userId || '1');
@@ -233,7 +298,8 @@ export const filterByRadius = (
   list: any[],
   savedFilters: any,
   userLocation?: { latitude?: number; longitude?: number } | null,
-  userCity?: string | null
+  userCity?: string | null,
+  options?: DistanceResolveOptions
 ): any[] => {
   if (!Array.isArray(list) || list.length === 0) return [];
   if (!savedFilters || savedFilters?.worldwide === true) return list;
@@ -246,9 +312,12 @@ export const filterByRadius = (
   if (!Number.isFinite(maxRadius) || maxRadius <= 0) return list;
 
   return list.filter((item) => {
-    const distKm = resolveProfileDistanceKm(item, userLocation, userCity);
+    const distKm = resolveProfileDistanceKm(item, userLocation, userCity, options);
     if (distKm !== null && Number.isFinite(distKm)) {
       return distKm <= maxRadius;
+    }
+    if (options?.strict) {
+      return false;
     }
     const profile = item?.profile || item;
     const pCity = profile?.currentCity || profile?.city;
@@ -288,33 +357,49 @@ export const filterByRadius = (
 export const resolveProfileDistance = (
   targetProfile: any,
   userLocation?: { latitude?: number; longitude?: number } | null,
-  userCity?: string | null
+  userCity?: string | null,
+  options?: DistanceResolveOptions
 ): string => {
   if (!targetProfile) return 'Nearby';
 
   const profile = targetProfile?.profile || targetProfile;
 
-  // 1. Check direct distance / distanceKm on profile
-  const rawDist = profile?.distance ?? profile?.distanceKm ?? targetProfile?.distance ?? targetProfile?.distanceKm;
-  if (typeof rawDist === 'number' && Number.isFinite(rawDist) && rawDist >= 0) {
-    const rounded = Math.round(rawDist);
-    return rounded === 0 ? '< 1 km away' : `${rounded} km away`;
+  if (options?.preferLocalAnchor) {
+    const anchor = resolveActiveAnchor(userLocation, userCity);
+    const profileCoords = resolveProfileCoords(profile, targetProfile);
+    if (anchor && profileCoords) {
+      const localKm = calculateDistanceKm(anchor.lat, anchor.lng, profileCoords.lat, profileCoords.lng);
+      const myCity = resolveUserCity(userCity);
+      const pCity = profile?.currentCity || profile?.city || targetProfile?.currentCity || targetProfile?.city;
+      const isSameCity = Boolean(myCity && pCity && myCity.toLowerCase().trim() === pCity.toLowerCase().trim());
+      const resolvedKm = isSameCity && localKm <= 1 ? 1 : localKm;
+      return resolvedKm < 1 ? '< 1 km away' : `${resolvedKm} km away`;
+    }
   }
 
-  if (typeof rawDist === 'string' && rawDist.trim().length > 0) {
-    const trimmed = rawDist.trim();
-    if (trimmed.toLowerCase().includes('away')) {
+  // 1. Check direct distance / distanceKm on profile
+  const rawDist = profile?.distance ?? profile?.distanceKm ?? targetProfile?.distance ?? targetProfile?.distanceKm;
+  if (!options?.ignoreBackendDistance) {
+    if (typeof rawDist === 'number' && Number.isFinite(rawDist) && rawDist >= 0) {
+      const rounded = Math.round(rawDist);
+      return rounded === 0 ? '< 1 km away' : `${rounded} km away`;
+    }
+
+    if (typeof rawDist === 'string' && rawDist.trim().length > 0) {
+      const trimmed = rawDist.trim();
+      if (trimmed.toLowerCase().includes('away')) {
+        return trimmed;
+      }
+      const match = trimmed.match(/^(\d+(\.\d+)?)/);
+      if (match) {
+        const num = Math.round(parseFloat(match[1]));
+        return `${num} km away`;
+      }
+      if (trimmed.toLowerCase() !== 'nearby') {
+        return `${trimmed} away`;
+      }
       return trimmed;
     }
-    const match = trimmed.match(/^(\d+(\.\d+)?)/);
-    if (match) {
-      const num = Math.round(parseFloat(match[1]));
-      return `${num} km away`;
-    }
-    if (trimmed.toLowerCase() !== 'nearby') {
-      return `${trimmed} away`;
-    }
-    return trimmed;
   }
 
   const pLat = Number(profile?.latitude ?? profile?.lat ?? targetProfile?.latitude ?? targetProfile?.lat);

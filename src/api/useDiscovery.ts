@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import apiClient from './apiClient';
 import { getUserId } from '../utils/sessionHelper';
+import { normalizeEthnicity } from '../utils/ethnicity';
 
 const normalizeArrayFilter = (value: unknown) => {
   if (Array.isArray(value)) {
@@ -63,6 +64,16 @@ const sanitizeUserRecord = (user: any): any => {
   copy.userId = resolvedUserId !== undefined && resolvedUserId !== null
     ? String(resolvedUserId)
     : '';
+  const rawEthnicity = copy.ethnicity ?? copy.race ?? copy.profile?.ethnicity ?? copy.profile?.race;
+  if (rawEthnicity !== undefined && rawEthnicity !== null && String(rawEthnicity).trim()) {
+    const normalizedEthnicity = normalizeEthnicity(rawEthnicity);
+    copy.ethnicity = normalizedEthnicity;
+    copy.race = normalizedEthnicity;
+    if (copy.profile && typeof copy.profile === 'object') {
+      copy.profile.ethnicity = normalizedEthnicity;
+      copy.profile.race = normalizedEthnicity;
+    }
+  }
   if (!Object.prototype.hasOwnProperty.call(copy, 'telegramUsername')) {
     copy.telegramUsername = '';
   }
@@ -147,7 +158,7 @@ const isFemaleGender = (g: string) => {
   return s === 'female' || s === 'woman' || s === 'straight_woman' || s.includes('female') || s.includes('woman');
 };
 
-const normalizeSearchRequest = (data: any) => {
+export const normalizeSearchRequest = (data: any) => {
   let resolvedGender: string | undefined = undefined;
   if (Array.isArray(data?.gender) && data.gender.length > 0) {
     const hasWoman = data.gender.some((g: any) => isFemaleGender(String(g)));
@@ -174,6 +185,14 @@ const normalizeSearchRequest = (data: any) => {
     }
   }
 
+  const ethnicityValue = Array.isArray(data?.ethnicity)
+    ? data.ethnicity.length === 1
+      ? String(data.ethnicity[0]).trim() || undefined
+      : undefined
+    : typeof data?.ethnicity === 'string' && data.ethnicity.trim()
+    ? data.ethnicity.trim()
+    : undefined;
+
   return {
     // Only send the fields the backend reliably supports. Everything else is
     // applied client-side by matchesSearchFilters. This avoids a bad/missing
@@ -186,9 +205,13 @@ const normalizeSearchRequest = (data: any) => {
     maxAge: undefined,
     sortBy: typeof data?.sortBy === 'string' ? data.sortBy.trim() : 'createdAt',
 
+    // Ethnicity is supported by SearchFilterRequest. Send it when a single
+    // value is selected so the backend can narrow the candidate pool; the
+    // client still verifies it when the response contains the field.
+    ethnicity: ethnicityValue,
+
     // Handled locally so multi-select OR matching works:
     language: undefined,
-    ethnicity: undefined,
     smoke: undefined,
     bodyType: undefined,
     lookingFor: undefined,

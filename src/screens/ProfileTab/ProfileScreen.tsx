@@ -9,6 +9,7 @@ import { useAuth } from '../../api/useAuth';
 import { clearFullSession } from '../../utils/session';
 import { useAlert } from '../../components/AlertModal';
 import { getUserId } from '../../utils/sessionHelper';
+import { navigationRef } from '../../utils/navigationHelper';
 import { recordDeletedAccountLocally } from '../../utils/types/AsyncStorage';
 import { Colors, Spacing, useTheme } from '../../theme';
 import AppContext from '../../context/CreateGlobalStateContext';
@@ -202,7 +203,11 @@ const ProfileScreen = () => {
       await logout();
       setLogin?.(false);
       setAuthUserId?.(null);
-      navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Login' }] }));
+      if (navigationRef.isReady()) {
+        navigationRef.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Login' }] }));
+      } else {
+        navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Login' }] }));
+      }
     } catch (error) {
       console.error('Logout error:', error);
     }
@@ -357,15 +362,13 @@ const ProfileScreen = () => {
             styles={styles}
             onPress={() => navigation.navigate('PreferencesScreen')}
           />
-          {!isWoman && (
-            <SettingsRow
-              icon="map-marker-outline"
-              label={t('profile.resetlocationscreen.reset_location')}
-              themeColors={themeColors}
-              styles={styles}
-              onPress={() => navigation.navigate('ResetLocationScreen')}
-            />
-          )}
+          <SettingsRow
+            icon="map-marker-outline"
+            label={t('profile.resetlocationscreen.reset_location')}
+            themeColors={themeColors}
+            styles={styles}
+            onPress={() => navigation.navigate('ResetLocationScreen')}
+          />
         </View>
 
         <View style={styles.divider} />

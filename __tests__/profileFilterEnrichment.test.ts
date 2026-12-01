@@ -37,16 +37,18 @@ describe('profile filter enrichment', () => {
 
   it('merges fields under item.profile too', async () => {
     mockedGet.mockResolvedValue({
-      data: { englishLevel: 'Very Good', ethnicity: 'Asian' },
+      data: { englishLevel: 'Very Good', ethnicity: 'Asian', language: 'English, French' },
     });
 
     const items = await enrichProfilesWithFilterFields(
       [{ userId: 'u2', profile: { name: 'B' } }],
-      { english: true, ethnicity: true }
+      { english: true, ethnicity: true, language: true }
     );
 
     expect(items[0].profile.englishLevel).toBe('Very Good');
     expect(items[0].profile.ethnicity).toBe('Asian');
+    expect(items[0].profile.language).toBe('English, French');
+    expect(items[0].language).toBe('English, French');
   });
 
   it('caches profiles between searches', async () => {
@@ -66,5 +68,32 @@ describe('profile filter enrichment', () => {
 
     expect(items).toBe(original);
     expect(mockedGet).not.toHaveBeenCalled();
+  });
+
+  it('ignores a profile response that belongs to a different user', async () => {
+    mockedGet.mockResolvedValue({
+      data: { userId: 'someone-else', englishLevel: 'Basic', ethnicity: 'Asian' },
+    });
+
+    const items = await enrichProfilesWithFilterFields(
+      [{ userId: 'u5', name: 'E' }],
+      { english: true, ethnicity: true }
+    );
+
+    expect(items[0].englishLevel).toBeUndefined();
+    expect(items[0].ethnicity).toBeUndefined();
+  });
+
+  it('accepts the same user returned with a different ID format', async () => {
+    mockedGet.mockResolvedValue({
+      data: { userId: '201', ethnicity: 'Asian' },
+    });
+
+    const items = await enrichProfilesWithFilterFields(
+      [{ userId: 'usr_woman_201', name: 'F' }],
+      { ethnicity: true }
+    );
+
+    expect(items[0].ethnicity).toBe('Asian');
   });
 });

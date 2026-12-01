@@ -110,6 +110,7 @@ export interface SavedSearchFilters {
   onlyOnline?: boolean;
   sortBy?: string;
   hasExplicitDistance?: boolean;
+  nearMe?: boolean;
 }
 
 export const getActiveFilterCount = (filters?: SavedSearchFilters | null): number => {
@@ -125,7 +126,8 @@ export const getActiveFilterCount = (filters?: SavedSearchFilters | null): numbe
 
   if (
     (filters.maxDistanceKm !== undefined && filters.maxDistanceKm !== 50) ||
-    filters.worldwide === true
+    filters.worldwide === true ||
+    filters.nearMe === true
   ) {
     count++;
   }

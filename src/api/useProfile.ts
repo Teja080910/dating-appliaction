@@ -8,6 +8,7 @@ import { getAuthSession, repairStoredSessionIdentity, isSameUserId } from '../ut
 import { t } from '../i18n';
 import { generateDeterministicMobile } from '../utils/authPayload';
 import { formatDateToDobString, calculateAgeFromDob, getAgeFromDob, isValidAdultDob } from '../utils/dateUtils';
+import { normalizeEthnicity } from '../utils/ethnicity';
 import { extractSelfieVerificationUrl, saveSelfieVerificationUrl } from './useFaceValidation';
 
 const allowedFields = [
@@ -302,7 +303,7 @@ export const normalizeProfile = (payload: any) => {
     bodyType: rawBodyType !== undefined ? String(rawBodyType) : '',
     height: numberOrZero(source?.height || source?.body_height || source?.user_height),
     englishLevel: rawEnglishLevel !== undefined ? String(rawEnglishLevel) : '',
-    ethnicity: source?.ethnicity ? String(source.ethnicity) : (source?.race ? String(source.race) : ''),
+    ethnicity: normalizeEthnicity(source?.ethnicity ? String(source.ethnicity) : (source?.race ? String(source.race) : '')),
     lookingFor: rawLookingFor !== undefined ? String(rawLookingFor) : '',
     smoke: rawSmoke !== undefined ? String(rawSmoke) : '',
     drink: rawDrink !== undefined ? String(rawDrink) : '',

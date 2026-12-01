@@ -71,6 +71,8 @@ export const isDeletedPhotoUri = (
   const clean = uri.trim();
   if (!clean) return false;
   const abs = getAbsoluteUrlFn ? getAbsoluteUrlFn(clean) : clean;
+  const cleanPath = clean.split('?')[0].split('#')[0];
+  const absPath = abs.split('?')[0].split('#')[0];
   const filename = getFilenameFromUrl(clean).toLowerCase();
   const isGeneric =
     ['photo.jpg', 'image.jpg', 'default.jpg'].includes(filename) ||
@@ -88,6 +90,18 @@ export const isDeletedPhotoUri = (
     if (cleanD === clean || cleanD === abs) return true;
     const dAbs = getAbsoluteUrlFn ? getAbsoluteUrlFn(cleanD) : cleanD;
     if (dAbs === abs || dAbs === clean) return true;
+    // Signed URLs can differ only by query string. Compare the full path (not
+    // just the filename, which the backend reuses between uploads).
+    const dPath = cleanD.split('?')[0].split('#')[0];
+    const dAbsPath = dAbs.split('?')[0].split('#')[0];
+    if (
+      dPath === cleanPath ||
+      dPath === absPath ||
+      dAbsPath === cleanPath ||
+      dAbsPath === absPath
+    ) {
+      return true;
+    }
     const dFile = getFilenameFromUrl(cleanD).toLowerCase();
     if (filename && dFile && !isGeneric && filename === dFile) {
       // Remote photos are identified by their full URL: the backend reuses

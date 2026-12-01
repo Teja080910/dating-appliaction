@@ -30,6 +30,7 @@ import apiClient from '../../api/apiClient';
 import { getUserId } from '../../utils/sessionHelper';
 import { clearAuthSession } from '../../utils/session';
 import { checkLocationPermission, requestLocationPermission, getCurrentLocation } from '../../utils/geolocation';
+import { normalizeEthnicityList } from '../../utils/ethnicity';
 import { filterByRadius } from '../../utils/distanceHelper';
 import {
   getSavedSearchFilters,
@@ -125,6 +126,7 @@ const SearchScreen = ({ navigation }: any) => {
         const resolvedUserId = await getUserId();
         const saved = await getSavedSearchFilters(resolvedUserId);
         if (saved && isMounted) {
+          const savedEthnicity = normalizeEthnicityList(saved.ethnicity);
           setFilters((prev: any) => ({
             ...prev,
             ...saved,
@@ -132,7 +134,7 @@ const SearchScreen = ({ navigation }: any) => {
             appearance: saved.appearance || prev.appearance,
             language: saved.language || prev.language,
             englishLevel: saved.englishLevel || prev.englishLevel,
-            ethnicity: saved.ethnicity || prev.ethnicity,
+            ethnicity: savedEthnicity.length > 0 ? savedEthnicity : prev.ethnicity,
             lookingFor: saved.lookingFor || prev.lookingFor,
             gender:
               saved.gender ||
@@ -150,7 +152,7 @@ const SearchScreen = ({ navigation }: any) => {
           if (saved.appearance) setSelectedOptions(saved.appearance);
           if (saved.language) setSearchLanguages(saved.language);
           if (saved.englishLevel) setEnglishProficiency(saved.englishLevel);
-          if (saved.ethnicity) setEthnicity(saved.ethnicity);
+          if (saved.ethnicity) setEthnicity(savedEthnicity);
           if (saved.lookingFor) setLookingFor(saved.lookingFor);
           if (saved.smoke !== undefined) setSmokeFilter(saved.smoke);
           if (saved.showMe) setShowMe(saved.showMe);
@@ -191,8 +193,19 @@ const SearchScreen = ({ navigation }: any) => {
       // Use freshly resolved coordinates at save time so "Search near me"
       // reflects the current position, not the one captured when the screen opened.
       const liveCoords = await getCurrentLocation(false).catch(() => userLocation);
-      // Custom location coords win over device GPS; otherwise use live GPS.
-      const searchCoords = locationCoords ?? liveCoords ?? userLocation;
+      const storedLocationType = await AsyncStorage.getItem('@amara_active_location_type').catch(
+        () => null
+      );
+      // Custom location coords win over device GPS; otherwise ("Search near
+      // me") prefer the freshly resolved device position.
+      const searchCoords =
+        storedLocationType === 'custom'
+          ? locationCoords ?? liveCoords ?? userLocation
+          : liveCoords ?? locationCoords ?? userLocation;
+      // "Search near me" is only active when the user explicitly applied a
+      // distance-based search while the GPS mode is selected.
+      const nearMe =
+        storedLocationType !== 'custom' && Boolean(filters.hasExplicitDistance);
       const effectiveMaxAge = Number(filters.maxAge) >= 55 ? 100 : filters.maxAge;
       const payload = {
         userId: resolvedUserId || undefined,
@@ -204,13 +217,14 @@ const SearchScreen = ({ navigation }: any) => {
         appearance: filters.appearance,
         language: filters.language,
         englishLevel: filters.englishLevel,
-        ethnicity: filters.ethnicity,
+        ethnicity: normalizeEthnicityList(filters.ethnicity),
         lookingFor: filters.lookingFor,
         smoke: filters.smoke,
         maxDistanceKm: filters.maxDistanceKm,
         searchRadius: filters.maxDistanceKm,
         radius: filters.maxDistanceKm,
         worldwide: filters.worldwide,
+        nearMe,
         gender: filters.gender,
         showMe: showMe,
         city: location,
@@ -230,6 +244,7 @@ const SearchScreen = ({ navigation }: any) => {
         searchRadius: filters.maxDistanceKm,
         radius: filters.maxDistanceKm,
         worldwide: filters.worldwide,
+        nearMe,
         location: location,
         city: location,
         minHeight: filters.minHeight,
@@ -238,7 +253,7 @@ const SearchScreen = ({ navigation }: any) => {
         appearance: filters.appearance,
         language: filters.language,
         englishLevel: filters.englishLevel,
-        ethnicity: filters.ethnicity,
+        ethnicity: normalizeEthnicityList(filters.ethnicity),
         lookingFor: filters.lookingFor,
         smoke: filters.smoke,
         gender: filters.gender,
@@ -333,7 +348,9 @@ const SearchScreen = ({ navigation }: any) => {
     setIsChecked(false);
     setLocation(t('search.location.my_current_location'));
     setLocationCoords(null);
+    setFilters((prev: any) => ({ ...prev, nearMe: false, hasExplicitDistance: false }));
     AsyncStorage.removeItem('@amara_active_location_coords').catch(() => {});
+    AsyncStorage.setItem('@amara_active_location_type', 'gps').catch(() => {});
     setFilteredProfiles(null);
 
     // Clear saved storage in background

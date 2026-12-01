@@ -11,7 +11,9 @@ import { getThemeColors, Colors } from '../theme/colors';
 import { mockStore } from '../mock/mockStore';
 import { USE_MOCK } from '../environment/ApiConfig';
 import apiClient, { getAbsoluteUrl, SESSION_EXPIRED_EVENT } from '../api/apiClient';
+import { isDeletedPhotoUri } from '../utils/imageHelpers';
 import { parseDobToLocalDate } from '../utils/dateUtils';
+import { normalizeEthnicity } from '../utils/ethnicity';
 
 const GlobalStateProvider = ({ children }: any) => {
   const queryClient = useQueryClient();
@@ -270,7 +272,9 @@ const GlobalStateProvider = ({ children }: any) => {
                   } catch {}
                 }
                 const deletedList: string[] = Array.from(deletedSet);
-                const filtered = parsed.map((u) => (u && deletedList.includes(u) ? null : u));
+                const filtered = parsed.map((u) =>
+                  u && isDeletedPhotoUri(u, deletedList, getAbsoluteUrl) ? null : u
+                );
                 while (filtered.length < MAX_PROFILE_IMAGES) filtered.push(null);
                 setImages(filtered);
               } else {
@@ -347,7 +351,7 @@ const GlobalStateProvider = ({ children }: any) => {
           }
           if (storedAppearance) setSelectedAppearance(storedAppearance);
           if (storedBodyType) setSelectedBodyType(storedBodyType);
-          if (storedEthnicity) setSelectedEthnicity(storedEthnicity);
+          if (storedEthnicity) setSelectedEthnicity(normalizeEthnicity(storedEthnicity));
           if (storedSmoking) setSelectedSmoking(storedSmoking);
           if (storedDrinking) setSelectedDrinking(storedDrinking);
           if (storedKids) setSelectedKids(storedKids);
@@ -397,10 +401,10 @@ const GlobalStateProvider = ({ children }: any) => {
                       }
                     } catch {}
                   }
-                  const filteredUrls = liveUrls.filter((u: string) => {
-                    const clean = String(u);
-                    return !deletedSet.has(clean) && !deletedSet.has(clean.split('?')[0]);
-                  });
+                  const deletedList = Array.from(deletedSet);
+                  const filteredUrls = liveUrls.filter((u: string) =>
+                    !isDeletedPhotoUri(u, deletedList, getAbsoluteUrl)
+                  );
 
                   const slots: (string | null)[] = [...filteredUrls];
                   while (slots.length < MAX_PROFILE_IMAGES) slots.push(null);
@@ -609,8 +613,7 @@ const GlobalStateProvider = ({ children }: any) => {
 
             const isDeleted = (url: string) => {
               if (!url || deletedList.length === 0) return false;
-              const abs = getAbsoluteUrl(url) || url;
-              return deletedList.some((d) => d === url || d === abs);
+              return isDeletedPhotoUri(url, deletedList, getAbsoluteUrl);
             };
 
             const res = await apiClient.get(`/users/${activeId}/images`).catch(() => null);
@@ -734,19 +737,19 @@ const GlobalStateProvider = ({ children }: any) => {
 
   // ================= ACTIONS =================
   const logout = async () => {
-    // Navigate away first so no in-flight screen can push the user back into
-    // the app while the session is being cleared.
-    setLogin(false);
-    setAuthUserId(null);
-    setInitialScreen('Login');
-    DeviceEventEmitter.emit(SESSION_EXPIRED_EVENT);
-
+    // Clear the persisted session BEFORE navigating. Navigating first let the
+    // Login screen mount while the old token still existed, which could bounce
+    // the user straight back into the app on the first tap.
     try {
       await queryClient.cancelQueries();
     } catch {}
 
     await resetApp();
+
+    setLogin(false);
+    setAuthUserId(null);
     setInitialScreen('Login');
+    DeviceEventEmitter.emit(SESSION_EXPIRED_EVENT);
   };
 
   const setProfilePreferences = (prefs: any) => {
@@ -754,7 +757,7 @@ const GlobalStateProvider = ({ children }: any) => {
     if (prefs.bodyType) setSelectedBodyType(prefs.bodyType);
     if (prefs.smoking) setSelectedSmoking(prefs.smoking);
     if (prefs.englishSkill !== undefined) setEnglishSkillLevel(prefs.englishSkill);
-    if (prefs.ethnicity) setSelectedEthnicity(prefs.ethnicity);
+    if (prefs.ethnicity) setSelectedEthnicity(normalizeEthnicity(prefs.ethnicity));
     if (prefs.height) setHeight(prefs.height);
     if (prefs.languages) setSelectedLanguages(prefs.languages);
     if (prefs.lookingFor) setSelectedLookingFor(prefs.lookingFor);

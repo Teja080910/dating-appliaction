@@ -76,4 +76,11 @@ describe('Distance Helper & Calculation', () => {
       expect(r).toMatch(/km away$/);
     });
   });
+
+  test('can ignore a stale backend distance when there is no physical anchor', () => {
+    const profile = { id: 'stale', distance: '500 km away' };
+    expect(
+      resolveProfileDistance(profile, null, null, { ignoreBackendDistance: true })
+    ).toBe('Nearby');
+  });
 });
