@@ -1147,9 +1147,8 @@ const UserDetails: React.FC<UserDetailsProps> = ({
 
       {/* Details Section */}
       <View style={styles.section}>
-        <View style={styles.sectionTitleRow}>
-          <Text style={styles.sectionTitle}>{t('profile.userdetails.details')}</Text>
-          {isOwnProfile && (
+        {isOwnProfile && (
+          <View style={[styles.sectionTitleRow, { justifyContent: 'flex-end' }]}>
             <TouchableOpacity
               onPress={() => navigation.navigate('MoreInfoScreen')}
               style={styles.editSectionBtn}
@@ -1157,8 +1156,8 @@ const UserDetails: React.FC<UserDetailsProps> = ({
             >
               <Text style={styles.editSectionText}>{t('profile.userdetails.edit')}</Text>
             </TouchableOpacity>
-          )}
-        </View>
+          </View>
+        )}
         <View style={styles.pillsContainer}>
           {Boolean(resolvedProfile?.height || profile?.height || (isOwnProfile && height)) && (
             <DetailPill icon="tape-measure" text={t('more_info.heightselector.cm', { currentHeight: normalizeTextValue(resolvedProfile?.height || profile?.height, isOwnProfile ? String(height || '') : '') })} />
