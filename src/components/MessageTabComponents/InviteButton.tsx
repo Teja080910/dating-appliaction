@@ -1,27 +1,29 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootParamList } from '../../utils/types/navigation.types';
+import { goToHomeTab } from '../../utils/navigationHelper';
 
 import { Colors } from '../../utils/colors';
+import { t, useTranslation } from '../../i18n';
 
 type NavigationProp = StackNavigationProp<RootParamList>;
 
 const InviteButton = () => {
+  useTranslation();
   const navigation = useNavigation<NavigationProp>();
+  const navigatingRef = useRef(false);
 
   const handlePress = () => {
-    try {
-      console.log('Navigating to Home...');
-      
-      // ✅ SAFE NAVIGATION (Tab ya Stack dono handle karega)
-      navigation.navigate('Home' as never);
-      
-    } catch (error) {
-      console.error('Navigation Error:', error);
-    }
+    if (navigatingRef.current) return;
+    navigatingRef.current = true;
+    goToHomeTab(navigation);
+    // Prevent accidental double-taps from triggering a second transition.
+    setTimeout(() => {
+      navigatingRef.current = false;
+    }, 500);
   };
 
   return (
@@ -36,7 +38,7 @@ const InviteButton = () => {
         color="#fff"
         style={styles.icon}
       />
-      <Text style={styles.text}>Invite now</Text>
+      <Text style={styles.text}>{t('messages.invitebutton.invite_now')}</Text>
     </TouchableOpacity>
   );
 };
