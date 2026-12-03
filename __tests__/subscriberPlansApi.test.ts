@@ -2,7 +2,8 @@ import apiClient from '../src/api/apiClient';
 import {
   fetchSubscriberPlans,
   normalizeBackendPlan,
-  DEFAULT_SUBSCRIPTION_PLANS,
+  resolvePlanDailyLimit,
+  resolvePlanDurationDays,
 } from '../src/api/useSubscription';
 
 describe('Subscriber Plans API Integration (/subscriber/plans)', () => {
@@ -146,5 +147,75 @@ describe('Subscriber Plans API Integration (/subscriber/plans)', () => {
     expect(clientPlan.worldwideSearch).toBe(false);
     expect(clientPlan.priorityHandoff).toBe(false);
     expect(clientPlan.eliteBadge).toBe(false);
+  });
+
+  test('derives requests/day from dailyRequestLimit even when limitLabel is stale', () => {
+    const clientPlan = normalizeBackendPlan({
+      plan: 'STANDARD',
+      displayName: 'Standard',
+      price: 499,
+      durationDays: 120,
+      dailyRequestLimit: 15,
+      unlimited: false,
+      limitLabel: '10 requests/day',
+    });
+
+    expect(clientPlan.dailyRequestLimit).toBe(15);
+    expect(clientPlan.limitLabel).toBe('15 requests/day');
+    expect(clientPlan.subText).toBe('15 requests/day');
+  });
+
+  test('ignores a stale limitLabel for unlimited plans', () => {
+    const clientPlan = normalizeBackendPlan({
+      plan: 'ELITE',
+      displayName: 'Elite',
+      price: 2999,
+      durationDays: 365,
+      dailyRequestLimit: null,
+      unlimited: true,
+      limitLabel: '20 requests/day',
+    });
+
+    expect(clientPlan.unlimited).toBe(true);
+    expect(clientPlan.dailyRequestLimit).toBeNull();
+    expect(clientPlan.limitLabel).toBe('Unlimited requests');
+    expect(clientPlan.subText).toBe('Unlimited requests');
+  });
+
+  test('uses API-provided dailyRequestLimit for invite quotas', () => {
+    const plans = [
+      normalizeBackendPlan({
+        plan: 'STANDARD',
+        displayName: 'Standard',
+        price: 499,
+        durationDays: 90,
+        dailyRequestLimit: 15,
+        unlimited: false,
+        limitLabel: '15 requests/day',
+      }),
+    ];
+
+    expect(resolvePlanDailyLimit('STANDARD', plans)).toBe(15);
+    expect(resolvePlanDurationDays('STANDARD', plans)).toBe(90);
+  });
+
+  test('treats API unlimited plans as no daily cap', () => {
+    const plans = [
+      normalizeBackendPlan({
+        plan: 'ELITE',
+        displayName: 'Elite',
+        price: 2999,
+        durationDays: 365,
+        dailyRequestLimit: null,
+        unlimited: true,
+        limitLabel: 'Unlimited requests',
+      }),
+    ];
+
+    expect(resolvePlanDailyLimit('ELITE', plans)).toBeNull();
+  });
+
+  test('falls back to subscription status when plans are still loading', () => {
+    expect(resolvePlanDailyLimit('PREMIUM', [], 7)).toBe(7);
   });
 });

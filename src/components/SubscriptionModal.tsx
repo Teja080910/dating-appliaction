@@ -460,6 +460,7 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     const list = subscriberPlansHook?.data || subHook?.plans;
     return Array.isArray(list) && list.length > 0 ? list : getPlans();
   }, [subscriberPlansHook?.data, subHook?.plans]);
+  const refetchPlans = subscriberPlansHook?.refetch;
   const [loading, setLoading] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState('PREMIUM');
   const [activePlan, setActivePlan] = useState<string | null>(null);
@@ -532,6 +533,9 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     setActiveSlide(0);
 
     refetchStatus?.();
+    // Prices/limits are managed in the backend. Re-fetch them every time the
+    // paywall opens so DB updates are reflected without restarting the app.
+    refetchPlans?.();
     const loadActiveSub = async () => {
       try {
         const uid = (await getUserId().catch(() => null)) || authUserId;
@@ -567,7 +571,7 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       }
     };
     void loadActiveSub();
-  }, [visible, isWoman, isSubscribed, subscriptionStatus?.active, subscriptionStatus?.plan]);
+  }, [visible, isWoman, isSubscribed, subscriptionStatus?.active, subscriptionStatus?.plan, refetchPlans]);
 
   useEffect(() => {
     if (!visible || isWoman) return;

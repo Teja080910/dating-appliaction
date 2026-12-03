@@ -241,7 +241,17 @@ export const normalizeBackendPlan = (item: any): ClientSubscriptionPlan => {
   const priceNum = typeof item?.price === 'number' ? item.price : Number(item?.price || item?.amount || 0);
   const duration = typeof item?.durationDays === 'number' ? item.durationDays : Number(item?.durationDays || (planCode === 'STANDARD' ? 120 : planCode === 'PREMIUM' ? 180 : 365));
   const unlimited = Boolean(item?.unlimited || (item?.dailyRequestLimit == null && item?.unlimited !== false));
-  const limitLabel = item?.limitLabel || (unlimited ? 'Unlimited requests' : `${item?.dailyRequestLimit ?? 10} requests/day`);
+  const numericDailyLimit =
+    item?.dailyRequestLimit != null ? Number(item.dailyRequestLimit) : null;
+  const hasNumericDailyLimit =
+    numericDailyLimit !== null && Number.isFinite(numericDailyLimit);
+  // Always derive the visible limit from the numeric dailyRequestLimit so the
+  // card can never show a stale limitLabel after a DB limit change.
+  const limitLabel = unlimited
+    ? 'Unlimited requests'
+    : hasNumericDailyLimit
+    ? `${numericDailyLimit} request${numericDailyLimit === 1 ? '' : 's'}/day`
+    : item?.limitLabel || '10 requests/day';
   const popular = Boolean(item?.popular);
   const bestValue = Boolean(item?.bestValue);
 
@@ -257,10 +267,10 @@ export const normalizeBackendPlan = (item: any): ClientSubscriptionPlan => {
     billedText: `${duration} Days`,
     subText: limitLabel,
     durationDays: duration,
-    dailyRequestLimit: unlimited ? null : (item?.dailyRequestLimit != null ? Number(item.dailyRequestLimit) : (planCode === 'PREMIUM' ? 20 : 10)),
+    dailyRequestLimit: unlimited ? null : (hasNumericDailyLimit ? numericDailyLimit : (planCode === 'PREMIUM' ? 20 : 10)),
     unlimited,
     limitLabel,
-    contactView: unlimited ? 'UNLIMITED' : String(item?.dailyRequestLimit ?? (planCode === 'PREMIUM' ? '20' : '10')),
+    contactView: unlimited ? 'UNLIMITED' : String(hasNumericDailyLimit ? numericDailyLimit : (planCode === 'PREMIUM' ? 20 : 10)),
     tagline: item?.tagline || '',
     description: item?.description || '',
     worldwideSearch: Boolean(item?.worldwideSearch),
@@ -270,6 +280,61 @@ export const normalizeBackendPlan = (item: any): ClientSubscriptionPlan => {
     bestValue,
     badge: popular ? 'POPULAR' : bestValue ? 'BEST VALUE' : undefined,
   };
+};
+
+/**
+ * Resolves the daily request limit for a plan from the live plans API.
+ * `null` means unlimited. The last argument is used only when the plans
+ * payload does not contain the plan (for example, while it is still loading).
+ */
+export const resolvePlanDailyLimit = (
+  plan: unknown,
+  plans?: ClientSubscriptionPlan[] | null,
+  fallbackLimit?: number | null,
+): number | null => {
+  const planCode = toBackendPlanName(plan || 'STANDARD');
+  const planConfig = Array.isArray(plans)
+    ? plans.find((item) => item.id === planCode)
+    : null;
+
+  if (planConfig) {
+    if (planConfig.unlimited) {
+      return null;
+    }
+    if (planConfig.dailyRequestLimit != null) {
+      const limit = Number(planConfig.dailyRequestLimit);
+      if (Number.isFinite(limit)) {
+        return limit;
+      }
+    }
+  }
+
+  if (fallbackLimit !== undefined && fallbackLimit !== null) {
+    return Number(fallbackLimit);
+  }
+
+  return planCode === 'ELITE' ? null : planCode === 'PREMIUM' ? 20 : 10;
+};
+
+/**
+ * Resolves the subscription duration from the live plans API so DB changes to
+ * `durationDays` are reflected in locally cached end dates.
+ */
+export const resolvePlanDurationDays = (
+  plan: unknown,
+  plans?: ClientSubscriptionPlan[] | null,
+): number => {
+  const planCode = toBackendPlanName(plan || 'STANDARD');
+  const planConfig = Array.isArray(plans)
+    ? plans.find((item) => item.id === planCode)
+    : null;
+  const duration = Number(planConfig?.durationDays);
+
+  if (Number.isFinite(duration) && duration > 0) {
+    return duration;
+  }
+
+  return planCode === 'ELITE' ? 365 : planCode === 'PREMIUM' ? 180 : 120;
 };
 
 export const fetchSubscriberPlans = async (): Promise<ClientSubscriptionPlan[]> => {
@@ -303,9 +368,12 @@ export const useSubscriberPlans = () => {
   return useQuery<ClientSubscriptionPlan[]>({
     queryKey: ['subscriber-plans'],
     queryFn: fetchSubscriberPlans,
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    initialData: DEFAULT_SUBSCRIPTION_PLANS.map(normalizeBackendPlan),
+    // Plan prices are backend-controlled and can change at any time. Do not
+    // seed the cache with hardcoded defaults or treat them as fresh: always
+    // fetch the latest values when the paywall is opened.
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 };
 
@@ -354,7 +422,7 @@ export const useSubscription = (userId?: string | null) => {
           })
         );
 
-      const durationDays = targetPlan === 'STANDARD' ? 120 : targetPlan === 'PREMIUM' ? 180 : 365;
+      const durationDays = resolvePlanDurationDays(targetPlan, plansQuery.data);
       const endDate = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
       await AsyncStorage.setItem('isSubscribed', 'true');
       await AsyncStorage.setItem('@subscription_plan', targetPlan);
@@ -403,7 +471,7 @@ export const useSubscription = (userId?: string | null) => {
       });
 
       // Calculate end date based on plan
-      const durationDays = targetPlan === 'STANDARD' ? 120 : targetPlan === 'PREMIUM' ? 180 : 365;
+      const durationDays = resolvePlanDurationDays(targetPlan, plansQuery.data);
       const endDate = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
 
       // Cache subscription locally
@@ -483,7 +551,7 @@ export const useSubscription = (userId?: string | null) => {
 
           if (localSub === 'true' && !isLocallyExpired) {
             const targetPlan = localPlan ? toBackendPlanName(localPlan) : 'STANDARD';
-            const durationDays = targetPlan === 'STANDARD' ? 120 : targetPlan === 'PREMIUM' ? 180 : 365;
+            const durationDays = resolvePlanDurationDays(targetPlan, plansQuery.data);
             const remainingDays = localEndDate
               ? Math.max(0, Math.ceil((new Date(localEndDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
               : durationDays;
@@ -494,7 +562,7 @@ export const useSubscription = (userId?: string | null) => {
               endDate: localEndDate,
               priorityHandoff: targetPlan === 'PREMIUM' || targetPlan === 'ELITE',
               eliteBadge: targetPlan === 'ELITE',
-              dailyRequestLimit: targetPlan === 'STANDARD' ? 10 : targetPlan === 'PREMIUM' ? 20 : null,
+              dailyRequestLimit: resolvePlanDailyLimit(targetPlan, plansQuery.data),
               remainingDays,
               durationDays,
               raw: { isSubscribed: true },

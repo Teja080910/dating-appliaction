@@ -21,7 +21,11 @@ import Feather from 'react-native-vector-icons/Feather';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import LinearGradient from 'react-native-linear-gradient';
 import { useConnection } from '../../../api/useConnection';
-import { useSubscription } from '../../../api/useSubscription';
+import {
+  resolvePlanDailyLimit,
+  toBackendPlanName,
+  useSubscription,
+} from '../../../api/useSubscription';
 import { useReport, normalizeReportReason } from '../../../api/useReport';
 import AppContext from '../../../context/CreateGlobalStateContext';
 import { Colors, useTheme } from '../../../theme';
@@ -288,7 +292,9 @@ const UserDetails: React.FC<UserDetailsProps> = ({
   };
 
   const handleOpenTelegram = (username?: string) => {
-    if (!effectiveIsSubscribed && !isViewerWoman) {
+    // Your own contact details are always open; the subscription gate is only
+    // for viewing someone else's contacts.
+    if (!isOwnProfile && !effectiveIsSubscribed && !isViewerWoman) {
       setPaywallVisible?.(true);
       return;
     }
@@ -296,7 +302,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({
   };
 
   const handleShareTelegram = async (username?: string) => {
-    if (!effectiveIsSubscribed && !isViewerWoman) {
+    if (!isOwnProfile && !effectiveIsSubscribed && !isViewerWoman) {
       setPaywallVisible?.(true);
       return;
     }
@@ -315,7 +321,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({
   };
 
   const handleOpenWhatsApp = (phone?: string) => {
-    if (!effectiveIsSubscribed && !isViewerWoman) {
+    if (!isOwnProfile && !effectiveIsSubscribed && !isViewerWoman) {
       setPaywallVisible?.(true);
       return;
     }
@@ -323,7 +329,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({
   };
 
   const handleShareWhatsApp = async (phone?: string) => {
-    if (!effectiveIsSubscribed && !isViewerWoman) {
+    if (!isOwnProfile && !effectiveIsSubscribed && !isViewerWoman) {
       setPaywallVisible?.(true);
       return;
     }
@@ -871,13 +877,13 @@ const UserDetails: React.FC<UserDetailsProps> = ({
 
     // Check daily request quota limit for active plan
     const userPlan = (await AsyncStorage.getItem('@subscription_plan')) || 'STANDARD';
-    const planNormalized = userPlan.toUpperCase();
-    const dailyLimit =
-      planNormalized === 'STANDARD' || planNormalized === 'BASIC'
-        ? 10
-        : planNormalized === 'PREMIUM' || planNormalized === 'GOLD'
-        ? 20
-        : null; // null = Unlimited (ELITE)
+    const planCode = toBackendPlanName(userPlan);
+    const planLabel = planCode === 'PREMIUM' ? 'Premium' : planCode === 'ELITE' ? 'Elite' : 'Standard';
+    const dailyLimit = resolvePlanDailyLimit(
+      planCode,
+      null,
+      subscriptionStatus?.dailyRequestLimit,
+    );
 
     if (dailyLimit !== null) {
       const sentConnections = Array.isArray(connection.sentList.data) ? connection.sentList.data : [];
@@ -891,7 +897,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({
       if (sentTodayCount >= dailyLimit) {
         alert(
           'Daily Request Limit Reached',
-          `You have used your ${dailyLimit} daily requests on the ${planNormalized === 'STANDARD' ? 'Standard' : 'Premium'} plan.\n\nUpgrade to ${planNormalized === 'STANDARD' ? 'Premium (20/day) or Elite (Unlimited)' : 'Elite (Unlimited requests)'} to send more requests today!`,
+          `You have used your ${dailyLimit} daily requests on the ${planLabel} plan.\n\nUpgrade your plan to send more requests today!`,
           [
             { text: 'Cancel', style: 'cancel' },
             { text: 'Upgrade Plan', onPress: () => setPaywallVisible?.(true) },

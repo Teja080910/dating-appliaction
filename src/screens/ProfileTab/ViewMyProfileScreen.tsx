@@ -29,7 +29,11 @@ import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityI
 import apiClient, { getAbsoluteUrl, isApiHostedUrl } from "../../api/apiClient";
 import { readDeletedPhotoUris } from "../../utils/photoTombstones";
 import { useConnection } from "../../api/useConnection";
-import { useSubscription } from "../../api/useSubscription";
+import {
+  resolvePlanDailyLimit,
+  toBackendPlanName,
+  useSubscription,
+} from "../../api/useSubscription";
 import { useUserImages } from "../../api/useImages";
 import { useMyProfile } from "../../api/useProfile";
 import { useMyTelegramStatus } from "../../api/useTelegram";
@@ -266,7 +270,7 @@ const ViewMyProfileScreen = () => {
   const [ownGalleryImages, setOwnGalleryImages] = useState<string[]>([]);
   const [targetGalleryImages, setTargetGalleryImages] = useState<string[]>([]);
   const [authToken, setAuthToken] = useState<string | null>(null);
-  const { subscriptionStatus } = useSubscription(myId);
+  const { subscriptionStatus, plans: subscriptionPlans, refetchPlans } = useSubscription(myId);
   const [localSubActive, setLocalSubActive] = useState<boolean | null>(null);
 
   useFocusEffect(
@@ -302,6 +306,9 @@ const ViewMyProfileScreen = () => {
       let isMounted = true;
       const syncSubscription = async () => {
         if (isViewerWoman) return;
+        // Keep plan limits in sync with the backend so changes to
+        // dailyRequestLimit apply to the next invite without an app restart.
+        void refetchPlans?.();
         const currentUserId = myId || (await getUserId());
 
         // 1. Immediately honor valid local storage so UI doesn't flash unsubscribed
@@ -380,7 +387,7 @@ const ViewMyProfileScreen = () => {
       return () => {
         isMounted = false;
       };
-    }, [myId, isViewerWoman, setIsSubscribed])
+    }, [myId, isViewerWoman, setIsSubscribed, refetchPlans])
   );
 
 
@@ -670,42 +677,6 @@ const ViewMyProfileScreen = () => {
   };
 
   const handleLike = async () => {
-    let activeSubscribed = effectiveIsSubscribed;
-    if (!activeSubscribed) {
-      try {
-        const storedSub = await AsyncStorage.getItem('isSubscribed');
-        const storedEnd = await AsyncStorage.getItem('@subscription_endDate');
-        const isNotExpired = !storedEnd || new Date(storedEnd).getTime() > Date.now();
-        if (storedSub === 'true' && isNotExpired) {
-          activeSubscribed = true;
-          setIsSubscribed?.(true);
-        } else if (myId) {
-          try {
-            const res = await apiClient.get('/subscriber/status', { params: { userId: String(myId) } });
-            const d = res?.data?.data || res?.data;
-            if (d && (d.active || d.isActive || d.status === 'ACTIVE' || d.isSubscriber)) {
-              activeSubscribed = true;
-              setIsSubscribed?.(true);
-              await AsyncStorage.setItem('isSubscribed', 'true');
-            }
-          } catch {}
-          if (!activeSubscribed) {
-            const sub = USE_MOCK ? await mockStore.getSubscriptionStatus(String(myId)) : null;
-            if (sub && sub.status === 'ACTIVE') {
-              activeSubscribed = true;
-              await AsyncStorage.setItem('isSubscribed', 'true');
-              setIsSubscribed?.(true);
-            }
-          }
-        }
-      } catch {}
-    }
-
-    if (!activeSubscribed && !isViewerWoman) {
-      openSubscriptionPlans();
-      return;
-    }
-
     if (!numericTargetId || !myId) return;
 
     if (isAlreadyInvited) {
@@ -720,15 +691,24 @@ const ViewMyProfileScreen = () => {
     }
 
     if (!isViewerWoman) {
-      // Check daily request quota limit for active plan
-      const userPlan = (await AsyncStorage.getItem('@subscription_plan')) || 'STANDARD';
-      const planNormalized = userPlan.toUpperCase();
-      const dailyLimit =
-        planNormalized === 'STANDARD' || planNormalized === 'BASIC'
-          ? 10
-          : planNormalized === 'PREMIUM' || planNormalized === 'GOLD'
-          ? 20
-          : null; // null = Unlimited (ELITE)
+      // Check the daily request quota from the live plans API so DB changes to
+      // dailyRequestLimit take effect without an app update.
+      const userPlan =
+        (await AsyncStorage.getItem('@subscription_plan')) ||
+        subscriptionStatus?.plan ||
+        'STANDARD';
+      const planCode = toBackendPlanName(userPlan);
+      const planConfig = Array.isArray(subscriptionPlans)
+        ? subscriptionPlans.find((plan) => plan.id === planCode)
+        : null;
+      const planLabel =
+        planConfig?.label ||
+        (planCode === 'PREMIUM' ? 'Premium' : planCode === 'ELITE' ? 'Elite' : 'Standard');
+      const dailyLimit = resolvePlanDailyLimit(
+        planCode,
+        subscriptionPlans,
+        subscriptionStatus?.dailyRequestLimit,
+      );
 
       if (dailyLimit !== null) {
         const sentConnections = Array.isArray(connection.sentList.data) ? connection.sentList.data : [];
@@ -742,7 +722,7 @@ const ViewMyProfileScreen = () => {
         if (sentTodayCount >= dailyLimit) {
           alert(
             'Daily Request Limit Reached',
-            `You have used your ${dailyLimit} daily requests on the ${planNormalized === 'STANDARD' ? 'Standard' : 'Premium'} plan.\n\nUpgrade to ${planNormalized === 'STANDARD' ? 'Premium (20/day) or Elite (Unlimited)' : 'Elite (Unlimited requests)'} to send more requests today!`,
+            `You have used your ${dailyLimit} daily requests on the ${planLabel} plan.\n\nUpgrade your plan to send more requests today!`,
             [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Upgrade Plan', onPress: () => openSubscriptionPlans() },
@@ -1489,47 +1469,30 @@ const ViewMyProfileScreen = () => {
         />
       </ScrollView>
 
-      {/* Sticky Bottom Full-Width Send Invite / Upgrade Pill (Hidden once match is accepted) */}
+      {/* Sticky Bottom Full-Width Invite Pill (Hidden once match is accepted) */}
       {!isViewingSelf && requestRole !== 'received' && !isAcceptedMatch && (
         <View style={[styles.stickyBottomBar, { paddingBottom: Math.max(insets.bottom, Platform.OS === 'android' ? 26 : 20) }]}>
           <TouchableOpacity
             style={[
               styles.sendInvitePill,
-              (!effectiveIsSubscribed && !isViewerWoman) && styles.upgradeBottomPill,
-              (effectiveIsSubscribed || isViewerWoman) && (isPendingInvite || likeMutation.isPending) && styles.sendInvitePillDisabled,
+              (isPendingInvite || likeMutation.isPending) && styles.sendInvitePillDisabled,
             ]}
             activeOpacity={0.85}
-            onPress={
-              (!effectiveIsSubscribed && !isViewerWoman)
-                ? openSubscriptionPlans
-                : handleLike
-            }
-            disabled={
-              (!effectiveIsSubscribed && !isViewerWoman)
-                ? false
-                : (isPendingInvite || likeMutation.isPending)
-            }
+            onPress={handleLike}
+            disabled={isPendingInvite || likeMutation.isPending}
           >
             {likeMutation.isPending ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
               <View style={styles.sendInviteContent}>
-                <MaterialCommunityIcons
-                  name={
-                    (!effectiveIsSubscribed && !isViewerWoman)
-                      ? "crown"
-                      : isPendingInvite
-                      ? "check-circle-outline"
-                      : "send"
-                  }
-                  size={19}
+                <Icon
+                  name={isPendingInvite ? "check-circle" : "send"}
+                  size={18}
                   color="#FFFFFF"
                   style={styles.sendInviteIcon}
                 />
                 <Text style={styles.sendInviteText}>
-                  {(!effectiveIsSubscribed && !isViewerWoman)
-                    ? t('profile.viewmyprofilescreen.upgrade', { defaultValue: 'Upgrade' })
-                    : isPendingInvite
+                  {isPendingInvite
                     ? t('profile.viewmyprofilescreen.invitation_sent')
                     : t('profile.viewmyprofilescreen.send_invite')}
                 </Text>
