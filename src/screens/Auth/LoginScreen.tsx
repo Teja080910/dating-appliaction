@@ -4,68 +4,51 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Image,
   StyleSheet,
   SafeAreaView,
   StatusBar,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import AppContext from '../../context/CreateGlobalStateContext';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-// import { useLoginSubmit} from '../../api/useRegisterMutation';
-import Toast from 'react-native-toast-message';
 import { useLoginMutation } from '../../api/useLoginMutation';
+import { colors, radius } from '../../constants/theme';
 
-const LoginScreen = ({navigation}: any) => {
-  // const { loginSubmit } = useLoginSubmit();
-  const {   setEmail, password, setPassword, email, username, setUsername } = useContext(AppContext);
-  const { mutate: login } = useLoginMutation();
+const LoginScreen = ({ navigation }: any) => {
+  const { password, setPassword, email, setEmail } = useContext(AppContext);
+  const { mutate: login, isPending } = useLoginMutation();
 
   const handleLogin = async () => {
-
-    if (!username || !password) {
-      Alert.alert('Error', 'Please enter both phone number and password');
+    if (!email || !password) {
+      Alert.alert('Error', 'Please enter both mobile number and password');
       return;
     }
+    login({ mobile: email, password });
+  };
 
-    try {
-      await login({ username, password });
-    } catch (error) {
-      // Error is already handled in useLoginMutation
-      console.error('Login error:', error);
-    }
-
-    
-    
-  }
   return (
-    <LinearGradient colors={['#d13964', '#d94868']} style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#d13964" />
+    <LinearGradient colors={[colors.gradientStart, colors.gradientEnd]} style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor={colors.gradientStart} />
       <SafeAreaView style={styles.safe}>
-        {/* <Image
-          source={require('../assets/logo.png')} // Add your flame "g" logo here
-          style={styles.logo}
-        /> */}
         <Text style={styles.title}>Dating</Text>
         <Text style={styles.subtitle}>Login to your account</Text>
 
         <View style={styles.inputContainer}>
-          <Icon name="email-outline" size={20} color="#d13964" style={styles.icon} />
+          <Icon name="phone-outline" size={20} color={colors.primary} style={styles.icon} />
           <TextInput
-            placeholder="Enter your e-mail address"
+            placeholder="Enter your mobile number"
             style={styles.input}
             placeholderTextColor="#333"
             keyboardType="phone-pad"
-            value={username}
-            onChangeText={setUsername}
-        
+            value={email}
+            onChangeText={setEmail}
           />
         </View>
 
         <View style={styles.inputContainer}>
-          <Icon name="lock-outline" size={20} color="#d13964" style={styles.icon} />
+          <Icon name="lock-outline" size={20} color={colors.primary} style={styles.icon} />
           <TextInput
             placeholder="Enter your password"
             style={styles.input}
@@ -76,22 +59,27 @@ const LoginScreen = ({navigation}: any) => {
           />
         </View>
 
-        <TouchableOpacity style={styles.forgot}
-         onPress={() => navigation.navigate('ForgotPassword')} 
-        >
+        <TouchableOpacity
+          style={styles.forgot}
+          onPress={() => navigation.navigate('ForgotPassword')}>
           <Text style={styles.forgotText}>Forgot password?</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.loginButton}
-        onPress={ handleLogin}
-        >
-          <Text style={styles.loginText}>LOGIN</Text>
+        <TouchableOpacity
+          style={[styles.loginButton, isPending && { opacity: 0.7 }]}
+          onPress={handleLogin}
+          disabled={isPending}>
+          {isPending ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <Text style={styles.loginText}>LOGIN</Text>
+          )}
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.outlinedButton}
-        onPress={() => navigation.navigate('Register')} 
-        >
-          <Text style={styles.outlinedText}>I DON’T HAVE AN ACCOUNT</Text>
+        <TouchableOpacity
+          style={styles.outlinedButton}
+          onPress={() => navigation.navigate('Register')}>
+          <Text style={styles.outlinedText}>I DON'T HAVE AN ACCOUNT</Text>
         </TouchableOpacity>
       </SafeAreaView>
     </LinearGradient>
@@ -99,87 +87,60 @@ const LoginScreen = ({navigation}: any) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   safe: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
   },
-  logo: {
-    width: 60,
-    height: 60,
-    marginBottom: 10,
-    resizeMode: 'contain',
-  },
+  logo: { width: 60, height: 60, marginBottom: 10, resizeMode: 'contain' },
   title: {
     fontSize: 38,
     fontWeight: 'bold',
-    color: '#fff',
+    color: colors.surface,
     marginBottom: 30,
   },
   subtitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#fff',
+    color: colors.surface,
     marginBottom: 25,
   },
   inputContainer: {
     flexDirection: 'row',
-    backgroundColor: '#fff',
-    borderRadius: 50,
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
     alignItems: 'center',
     paddingHorizontal: 15,
     marginBottom: 15,
     height: 50,
     width: '100%',
   },
-  icon: {
-    marginRight: 10,
-  },
-  input: {
-    flex: 1,
-    color: '#000',
-  },
-  forgot: {
-    alignSelf: 'flex-end',
-    marginBottom: 30,
-  },
-  forgotText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: 'bold',
-  },
+  icon: { marginRight: 10 },
+  input: { flex: 1, color: colors.ink },
+  forgot: { alignSelf: 'flex-end', marginBottom: 30 },
+  forgotText: { color: colors.surface, fontSize: 14, fontWeight: 'bold' },
   loginButton: {
-    backgroundColor: '#fff',
-    borderRadius: 50,
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
     paddingVertical: 15,
     paddingHorizontal: 20,
     width: '100%',
     alignItems: 'center',
     marginBottom: 15,
   },
-  loginText: {
-    color: '#000',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
+  loginText: { color: colors.primary, fontWeight: 'bold', fontSize: 16 },
   outlinedButton: {
-    borderColor: '#fff',
+    borderColor: colors.surface,
     borderWidth: 1,
-    borderRadius: 50,
+    borderRadius: radius.pill,
     paddingVertical: 15,
     paddingHorizontal: 20,
     width: '100%',
     alignItems: 'center',
   },
-  outlinedText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
+  outlinedText: { color: colors.surface, fontWeight: 'bold', fontSize: 14 },
 });
 
 export default LoginScreen;

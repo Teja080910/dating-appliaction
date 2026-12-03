@@ -2,23 +2,15 @@
 import React, { useContext } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import AppContext from '../../context/CreateGlobalStateContext';
-
-const bodyTypes = ['Slim', 'Muscular', 'Athletic', 'Average', 'Overweight', 'Other'];
+import { BODY_TYPES as bodyTypes } from '../../constants/profileOptions';
 
 const BodyTypeSelector = () => {
   const { selectedBodyType, setSelectedBodyType } = useContext(AppContext);
 
   const toggleBodyType = (type: string) => {
-    console.log('You clicked:', type);
-    console.log('Before click, selectedBodyType:', selectedBodyType);
-
     if (selectedBodyType === type) {
-      // If already selected, deselect
-      console.log('After removing: null');
       setSelectedBodyType(null);
     } else {
-      // Otherwise, select this one
-      console.log('After adding:', type);
       setSelectedBodyType(type);
     }
   };

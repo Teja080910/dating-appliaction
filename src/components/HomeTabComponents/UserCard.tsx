@@ -1,67 +1,87 @@
-import React, {useContext, useEffect} from 'react';
+import React, { useContext } from 'react';
 import {
   View,
   Text,
-  Image,
   StyleSheet,
   Dimensions,
-  TouchableOpacity,
-  Button,
   Pressable,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import Icon from 'react-native-vector-icons/FontAwesome5';
+import AuthImage from '../AuthImage';
 import AppContext from '../../context/CreateGlobalStateContext';
-import {useNavigation} from '@react-navigation/native';
-import {StackNavigationProp} from '@react-navigation/stack';
-import {RootParamList} from '../../utils/types/navigation.types';
+import { useNavigation } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootParamList } from '../../utils/types/navigation.types';
+import { User } from '../../api/types';
+import { resolveImageUri } from '../../utils/imageUtils';
+import { colors, radius, shadow, typography } from '../../constants/theme';
 
 interface UserCardProps {
   name: string;
   age: number;
   image: string;
-  distance: string;
+  city: string;
+  bio: string;
+  userId: number;
+  userUserId?: string;
+  userData?: User;
 }
 
-const CARD_WIDTH = (Dimensions.get('window').width - 45) / 2;
+const CARD_WIDTH = (Dimensions.get('window').width - 30) / 2;
 
-const UserCard = ({name, age, image, distance}: UserCardProps) => {
-  const navigation =
-    useNavigation<StackNavigationProp<RootParamList, 'ViewMyProfileScreen'>>();
+const UserCard = ({ name, age, image, city, bio, userId, userUserId, userData }: UserCardProps) => {
+  const navigation = useNavigation<StackNavigationProp<any>>();
   const {
-    viewMyProfile,
     setViewMyProfile,
     setSelectedUserImage,
-    cardUserName,
     setCardUserName,
-    cardUserAge,
     setCardUserAge,
   } = useContext(AppContext);
-  // useEffect(() => {
-  //   console.log('View My Profile:', viewMyProfile);
-
-  // },[viewMyProfile])
-    
-
 
   const handleUserCard = () => {
-    console.log('User details:', name, age, image, distance);
-
     setCardUserName(name);
     setCardUserAge(age);
-
     setViewMyProfile(false);
     setSelectedUserImage(image);
-    navigation.navigate('ViewMyProfileScreen');
+    navigation.navigate('ViewMyProfileScreen', { userId, userUserId, userData });
   };
+
   return (
-    <Pressable onPress={handleUserCard}>
+    <Pressable onPress={handleUserCard} style={({ pressed }) => [pressed && styles.pressed]}>
       <View style={styles.card}>
         <View style={styles.imageContainer}>
-          <Image source={{uri: image}} style={styles.image} />
-          <View style={styles.overlayText}>
-            <Text style={styles.name}>
-              {name}, {age}
+          {image ? (
+            <AuthImage uri={resolveImageUri(image)} style={styles.image} />
+          ) : (
+            <LinearGradient
+              colors={[colors.gradientStart, colors.gradientEnd]}
+              style={[styles.image, styles.placeholder]}
+            >
+              <Text style={styles.placeholderText}>{name?.charAt(0)?.toUpperCase() || '?'}</Text>
+            </LinearGradient>
+          )}
+
+          <LinearGradient
+            colors={['transparent', 'rgba(36,17,26,0.15)', 'rgba(36,17,26,0.92)']}
+            locations={[0, 0.5, 1]}
+            style={styles.scrim}
+          />
+
+          <View style={styles.likeBadge}>
+            <Icon name="heart" size={13} color="#fff" />
+          </View>
+
+          <View style={styles.info}>
+            <Text style={styles.name} numberOfLines={1}>
+              {name}{age ? <Text style={styles.age}>, {age}</Text> : null}
             </Text>
-            <Text style={styles.distance}>{distance}</Text>
+            {city ? (
+              <View style={styles.locationRow}>
+                <Icon name="map-marker-alt" size={10} color="rgba(255,255,255,0.85)" />
+                <Text style={styles.city} numberOfLines={1}> {city}</Text>
+              </View>
+            ) : null}
           </View>
         </View>
       </View>
@@ -70,45 +90,54 @@ const UserCard = ({name, age, image, distance}: UserCardProps) => {
 };
 
 const styles = StyleSheet.create({
+  pressed: { opacity: 0.92, transform: [{ scale: 0.98 }] },
   card: {
     width: CARD_WIDTH,
-    borderRadius: 12,
-    backgroundColor: '#fff',
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
     overflow: 'hidden',
-    marginBottom: 15,
+    marginBottom: 16,
     marginHorizontal: 7.5,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowOffset: {width: 0, height: 4},
-    shadowRadius: 8,
-    elevation: 3,
+    ...shadow.card,
   },
-  imageContainer: {
-    position: 'relative',
-  },
+  imageContainer: { position: 'relative', height: 230 },
   image: {
     width: '100%',
-    height: 170,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
+    height: '100%',
   },
-  overlayText: {
+  placeholder: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  placeholderText: { fontSize: 44, color: '#fff', fontWeight: '800' },
+  scrim: {
     position: 'absolute',
-    bottom: 10,
-    left: 10,
-    backgroundColor: 'trasparent',
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '65%',
   },
-  name: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+  likeBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 30,
+    height: 30,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(36,17,26,0.35)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  distance: {
-    color: 'white',
+  info: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 12,
   },
+  name: { ...typography.heading, color: '#fff' },
+  age: { fontWeight: '400' as const, color: 'rgba(255,255,255,0.9)' },
+  locationRow: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
+  city: { fontSize: 12, color: 'rgba(255,255,255,0.9)', fontWeight: '500' },
 });
 
 export default UserCard;

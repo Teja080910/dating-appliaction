@@ -1,22 +1,19 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import AppContext from '../../context/CreateGlobalStateContext';
+import { SMOKE_DRINK_OPTIONS as OPTIONS } from '../../constants/profileOptions';
+import { colors, radius } from '../../constants/theme';
 
-const OPTIONS = ['0', '1', '2', '3+', "I don't want to say."];
-
-const KidsCountSelector = () => {
-  // const [selectedKidCount, setSelectedKidCount] = useState<string | null>('');
-
-  const {selectedKidCount, setSelectedKidCount} = useContext(AppContext);
+const DoYouDrinkSelector = () => {
+  const { selectedDrink, setSelectedDrink } = useContext(AppContext);
 
   const toggleSelect = (item: string) => {
-    setSelectedKidCount(prev => (prev === item ? null : item));
+    setSelectedDrink(prev => (prev === item ? null : item));
   };
 
   return (
     <View style={styles.section}>
-      {/* <Text style={styles.label}>👶 How many kids:</Text> */}
-      <Text style={styles.label}>How many kids:</Text>
+      <Text style={styles.label}>Do you drink?</Text>
       <View style={styles.optionsContainer}>
         {OPTIONS.map(option => (
           <Pressable
@@ -24,12 +21,12 @@ const KidsCountSelector = () => {
             onPress={() => toggleSelect(option)}
             style={[
               styles.option,
-              selectedKidCount === option && styles.selectedOption
+              selectedDrink === option && styles.selectedOption
             ]}
           >
             <Text style={[
               styles.optionText,
-              selectedKidCount === option && styles.selectedText
+              selectedDrink === option && styles.selectedText
             ]}>
               {option}
             </Text>
@@ -52,28 +49,27 @@ const styles = StyleSheet.create({
   },
   optionsContainer: { 
     flexDirection: 'row', 
-    flexWrap: 'wrap', 
     gap: 10 
   },
   option: {
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 25,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
     paddingVertical: 8,
-    paddingHorizontal: 18,
-    backgroundColor: '#f9f9f9',
+    paddingHorizontal: 20,
+    backgroundColor: colors.surfaceAlt,
   },
   selectedOption: {
-    backgroundColor: '#d9534f',
-    borderColor: '#d9534f',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   optionText: {
-    color: '#333',
+    color: colors.ink,
     fontSize: 14,
   },
   selectedText: {
-    color: '#fff',
+    color: colors.surface,
   }
 });
 
-export default KidsCountSelector;
+export default DoYouDrinkSelector;

@@ -1,69 +1,51 @@
 import { useNavigation } from '@react-navigation/native';
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons'; // Correct for CLI
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from 'react-native-vector-icons/FontAwesome5';
 import { RootParamList } from '../../utils/types/navigation.types';
 import { StackNavigationProp } from '@react-navigation/stack';
+import { colors, radius, typography } from '../../constants/theme';
 
 interface Props {
-  selectedFilter: 'online' | 'newest';
-  onFilterChange: (filter: 'online' | 'newest') => void;
-  // Adjust type as needed
+  searchQuery: string;
+  onSearchChange: (text: string) => void;
 }
 
 type HomeHeaderNavigationProp = StackNavigationProp<RootParamList, 'SearchSettings'>;
 
-
-const HomeHeader = ({ selectedFilter, onFilterChange }: Props) => {
+const HomeHeader = ({ searchQuery, onSearchChange }: Props) => {
   const navigation = useNavigation<HomeHeaderNavigationProp>();
   const handleSearchSettingsPress = () => {
      navigation.navigate('SearchSettings');
   }
   return (
     <View style={styles.wrapper}>
-      {/* Top bar */}
       <View style={styles.topBar}>
-        <Text style={styles.logo}>Dating</Text>
-        <TouchableOpacity onPress={handleSearchSettingsPress}>
-          <Ionicons name="menu-outline" size={28} color="#333" />
+        <View style={styles.logoRow}>
+          <Icon name="heart" solid size={20} color={colors.primary} style={styles.logoIcon} />
+          <Text style={styles.logo}>Dating</Text>
+        </View>
+        <TouchableOpacity style={styles.menuBtn} onPress={handleSearchSettingsPress}>
+          <Ionicons name="options-outline" size={20} color={colors.ink} />
         </TouchableOpacity>
       </View>
 
-      {/* Toggle buttons */}
-      <View style={styles.toggleWrapper}>
-        <TouchableOpacity
-          style={[
-            styles.toggleButton,
-            selectedFilter === 'online' && styles.selectedButton,
-          ]}
-          onPress={() => onFilterChange('online')}
-        >
-          <Text
-            style={[
-              styles.toggleText,
-              selectedFilter === 'online' && styles.selectedText,
-            ]}
-          >
-            Online
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.toggleButton,
-            selectedFilter === 'newest' && styles.selectedButton,
-          ]}
-          onPress={() => onFilterChange('newest')}
-        >
-          <Text
-            style={[
-              styles.toggleText,
-              selectedFilter === 'newest' && styles.selectedText,
-            ]}
-          >
-            Newest
-          </Text>
-        </TouchableOpacity>
+      <View style={styles.searchBar}>
+        <Ionicons name="search" size={18} color={colors.inkFaint} style={styles.searchIcon} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search by name..."
+          placeholderTextColor={colors.inkFaint}
+          value={searchQuery}
+          onChangeText={onSearchChange}
+          returnKeyType="search"
+        />
+        {searchQuery.length > 0 && (
+          <TouchableOpacity onPress={() => onSearchChange('')}>
+            <Ionicons name="close-circle" size={18} color={colors.inkFaint} />
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -71,46 +53,45 @@ const HomeHeader = ({ selectedFilter, onFilterChange }: Props) => {
 
 const styles = StyleSheet.create({
   wrapper: {
-    paddingHorizontal: 15,
-    paddingTop: 10,
-    paddingBottom: 5,
-    backgroundColor: '#fff',
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 10,
+    backgroundColor: colors.surface,
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  logoRow: { flexDirection: 'row', alignItems: 'center' },
+  logoIcon: { marginRight: 8 },
   logo: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: '#e94e77',
-    fontFamily: 'sans-serif-medium',
+    ...typography.title,
+    color: colors.ink,
   },
-  toggleWrapper: {
-    flexDirection: 'row',
+  menuBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceAlt,
     justifyContent: 'center',
-    marginTop: 10,
-  },
-  toggleButton: {
-    flex: 1,
-    paddingVertical: 10,
-    backgroundColor: '#f1f1f1',
-    marginHorizontal: 5,
-    borderRadius: 20,
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  selectedButton: {
-    backgroundColor: '#333',
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.pill,
+    paddingHorizontal: 14,
+    marginTop: 14,
+    height: 44,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  toggleText: {
-    fontSize: 14,
-    color: '#333',
-  },
-  selectedText: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
+  searchIcon: { marginRight: 8 },
+  searchInput: { flex: 1, fontSize: 15, color: colors.ink, padding: 0 },
 });
 
 export default HomeHeader;

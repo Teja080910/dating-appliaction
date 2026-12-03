@@ -1,5 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
-import React, { useCallback, useContext, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,177 +8,166 @@ import {
   SafeAreaView,
   StatusBar,
   BackHandler,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/FontAwesome5'; // for gender icons
+import Icon from 'react-native-vector-icons/FontAwesome5';
+import LinearGradient from 'react-native-linear-gradient';
+import { profileApi } from '../../api/profileApi';
+import { AuthStorage } from '../../api/authStorage';
 import AppContext from '../../context/CreateGlobalStateContext';
-import { saveGender } from '../../utils/types/AsyncStorage';
+import { mapGenderToDefaultOrientation } from '../../utils/genderMapping';
+import OnboardingProgressBar from '../../components/onboarding/OnboardingProgressBar';
+import { colors, radius, typography } from '../../constants/theme';
+
+const genders = [
+  { label: 'Male', value: 'male', icon: 'mars' },
+  { label: 'Female', value: 'female', icon: 'venus' },
+  { label: 'Other', value: 'other', icon: 'transgender-alt' },
+];
 
 const GenderOrientationScreen = ({ navigation }: any) => {
-  // const [selected, setSelected] = useState<string | null>(null);
+  const { setGender, setOrientation, profileCompletion, setProfileCompletion } = useContext(AppContext);
+  const [selectedGender, setSelectedGender] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const {selected, setSelected} = useContext(AppContext);
+  useEffect(() => {
+    const fetchCompletion = async () => {
+      const uid = await AuthStorage.getUserIdStr();
+      if (!uid) return;
+      try {
+        const pct = await profileApi.getProfileCompletion(uid);
+        if (typeof pct === 'number') setProfileCompletion(pct);
+      } catch {}
+    };
+    fetchCompletion();
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       const onBackPress = () => {
-        navigation.replace('Privacy'); // Go back to the previous screen
-        return true; // Prevent default behavior
-      }
+        navigation.replace('Privacy');
+        return true;
+      };
       const backHandler = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-      return () => backHandler.remove(); // Cleanup the event listener on unmount
-    },[navigation]),
-  )
+      return () => backHandler.remove();
+    }, [navigation]),
+  );
 
-  const options = [
-    { label: "I'm a straight woman", icon: 'venus', value: 'straight_woman' },
-    { label: "I'm a straight man", icon: 'mars', value: 'straight_man' },
-    { label: "I’m LGBTQIA+", icon: 'bars', value: 'lgbtqia' },
-  ];
-
-  const handleNext = () => {
-    if (selected) {
-      navigation.navigate('DisplayName'); // replace with actual screen
+  const handleNext = async () => {
+    if (!selectedGender) return;
+    setLoading(true);
+    try {
+      const userIdStr = await AuthStorage.getUserIdStr();
+      if (!userIdStr) {
+        Alert.alert('Error', 'Session expired. Please login again.');
+        return;
+      }
+      const orientation = mapGenderToDefaultOrientation(selectedGender);
+      await profileApi.saveGenderOrientation({
+        userId: userIdStr,
+        gender: selectedGender,
+        orientation,
+      });
+      setGender(selectedGender);
+      setOrientation(orientation);
+      navigation.navigate('DisplayName');
+    } catch (err: any) {
+      Alert.alert('Error', err?.response?.data?.message || 'Failed to save. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
- 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+      <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
+      <OnboardingProgressBar percent={profileCompletion} />
 
-      {/* Progress Bar */}
-      <View style={styles.progressBarContainer}>
-        <View style={styles.progressBarFill} />
-      </View>
+      <Text style={styles.title}>What's your gender?</Text>
 
-      <Text style={styles.title}>What's your gender and orientation?</Text>
-
-      {/* Option Buttons */}
-      <View style={styles.optionsContainer}>
-        {options.map((option) => (
+      <View style={styles.genderRow}>
+        {genders.map((g) => (
           <TouchableOpacity
-            key={option.value}
+            key={g.value}
             style={[
-              styles.optionButton,
-              selected === option.value && styles.selectedOption,
+              styles.genderBtn,
+              selectedGender === g.value && styles.selectedOption,
             ]}
-            onPress={() => {
-              setSelected(option.value)
-              saveGender(option.value); 
-              console.log('saveGender', option.value);
-                  
-            } }
-          >
+            onPress={() => setSelectedGender(g.value)}>
             <Icon
-              name={option.icon}
+              name={g.icon}
               size={24}
-              color={selected === option.value ? '#E94057' : '#555'}
-              style={{ marginBottom: 8 }}
+              color={selectedGender === g.value ? colors.primary : colors.inkMuted}
             />
-            <Text style={styles.optionText}>{option.label}</Text>
+            <Text
+              style={[
+                styles.optionText,
+                selectedGender === g.value && styles.selectedOptionText,
+              ]}>
+              {g.label}
+            </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      {/* Bottom Info and Next Button */}
       <View style={styles.bottomContainer}>
-        <View style={styles.infoContainer}>
-          <Icon name="info-circle" size={16} color="#999" />
-          <Text style={styles.infoText}>
-            Men have total privacy at Dating. Only people you invite can see your profile.
-          </Text>
-        </View>
-
-        <TouchableOpacity
-          style={[styles.nextButton, !selected && styles.disabledButton]}
-          onPress={handleNext}
-          disabled={!selected}
-        >
-          <Text style={styles.nextButtonText}>Next</Text>
-        </TouchableOpacity>
+        {selectedGender && !loading ? (
+          <TouchableOpacity onPress={handleNext} activeOpacity={0.9}>
+            <LinearGradient colors={[colors.gradientStart, colors.gradientEnd]} style={styles.nextButton}>
+              <Text style={styles.nextButtonText}>Next</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={[styles.nextButton, styles.disabledButton]}
+            onPress={handleNext}
+            disabled={!selectedGender || loading}>
+            {loading ? (
+              <ActivityIndicator color={colors.surface} />
+            ) : (
+              <Text style={[styles.nextButtonText, { color: colors.inkFaint }]}>Next</Text>
+            )}
+          </TouchableOpacity>
+        )}
       </View>
     </SafeAreaView>
-  );   
+  );
 };
 
-export default GenderOrientationScreen;
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    paddingHorizontal: 24,
-  },
-  progressBarContainer: {
-    height: 5,
-    backgroundColor: '#e0e0e0',
-    marginTop: 10,
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    width: '20%',
-    height: '100%',
-    backgroundColor: '#E94057',
-  },
+  container: { flex: 1, backgroundColor: colors.surface, paddingHorizontal: 24 },
   title: {
     marginTop: 30,
-    fontSize: 20,
-    fontWeight: '600',
+    ...typography.heading,
     textAlign: 'center',
-    color: '#333',
+    color: colors.ink,
   },
-  optionsContainer: {
-    marginTop: 30,
+  genderRow: {
+    marginTop: 24,
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  optionButton: {
+  genderBtn: {
     width: '30%',
     padding: 16,
-    borderRadius: 12,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: colors.border,
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
-  selectedOption: {
-    borderColor: '#E94057',
-    backgroundColor: '#fff0f3',
-  },
-  optionText: {
-    textAlign: 'center',
-    fontSize: 13,
-    color: '#555',
-  },
-  bottomContainer: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    paddingBottom: 30,
-  },
-  infoContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  infoText: {
-    fontSize: 12,
-    color: '#999',
-    marginLeft: 8,
-    flex: 1,
-  },
+  selectedOption: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
+  optionText: { textAlign: 'center', fontSize: 13, color: colors.inkMuted, marginTop: 6 },
+  selectedOptionText: { color: colors.primary, fontWeight: '600' },
+  bottomContainer: { flex: 1, justifyContent: 'flex-end', paddingBottom: 30 },
   nextButton: {
-    backgroundColor: '#E94057',
     paddingVertical: 14,
-    borderRadius: 24,
+    borderRadius: radius.lg,
     alignItems: 'center',
   },
-  disabledButton: {
-    backgroundColor: '#ddd',
-  },
-  nextButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-    fontSize: 16,
-  },
+  disabledButton: { backgroundColor: colors.border },
+  nextButtonText: { color: colors.surface, fontWeight: '600', fontSize: 16 },
 });
+
+export default GenderOrientationScreen;

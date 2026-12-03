@@ -1,37 +1,17 @@
-import React, { useCallback, useContext, useEffect, useState } from 'react';
-import { View, BackHandler, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, BackHandler, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import AppContext from '../../context/CreateGlobalStateContext';
-import { getGender } from '../../utils/types/AsyncStorage';
+import { AuthStorage } from '../../api/authStorage';
 import UserList from '../../components/HomeTabComponents/UserList';
 import HomeHeader from '../../components/HomeTabComponents/HomeHeader';
 
 const HomeScreen = () => {
-  const { oppositeGender, setOppositeGender, filter, setFilter, viewMyProfile, setViewMyProfile } = useContext(AppContext);
-  // const [filter, setFilter] = useState<'online' | 'newest'>('online');
-
-  useEffect(() => {
-    const fetchGender = async () => {
-      const gender = await getGender();
-      console.log("gender in home:", gender);
-      if (gender === 'straight_woman') {
-        setOppositeGender('straight_man');
-      } else if (gender === 'straight_man') {
-        setOppositeGender('straight_woman');
-      } else {
-        setOppositeGender('lgbtqia');
-      }
-    };
-    fetchGender();
-  }, []);
+  const [searchQuery, setSearchQuery] = useState('');
 
   useFocusEffect(
     useCallback(() => {
-      AsyncStorage.setItem('entryHomeScreen', 'true');
-      console.log('entryHomeScreen', AsyncStorage.getItem('entryHomeScreen'));
-      console.log('View My Profile:', viewMyProfile);
-      
+      AsyncStorage.setItem(AuthStorage.KEYS.ENTRY_HOME_SCREEN, 'true');
 
       const onBackPress = () => {
         BackHandler.exitApp();
@@ -47,25 +27,13 @@ const HomeScreen = () => {
     }, [])
   );
 
-  const handleMenuPress = () => {
-    console.log('Menu pressed');
-    // navigation.navigate('Profile') if needed
-  };
-
   return (
     <View style={styles.container}>
       <HomeHeader
-        selectedFilter={filter}
-        onFilterChange={setFilter}
-        onMenuPress={handleMenuPress}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
       />
-      {oppositeGender ? (
-        <UserList
-          filterByGender={oppositeGender}
-        />
-      ) : (
-        <ActivityIndicator size="large" color="#FF1493" />
-      )}
+      <UserList searchQuery={searchQuery} />
     </View>
   );
 };
