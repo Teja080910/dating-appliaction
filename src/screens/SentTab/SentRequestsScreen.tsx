@@ -32,6 +32,7 @@ import NotificationBanner from '../../components/NotificationBanner';
 import { openTelegramChat } from '../../utils/telegramHelper';
 import { openWhatsAppChat } from '../../utils/whatsappHelper';
 import { getUserId } from '../../utils/sessionHelper';
+import { goToHomeTab } from '../../utils/navigationHelper';
 import { t, useTranslation } from '../../i18n';
 
 const girl1 = require('../../assets/MessageTabImages/girl1.webp');
@@ -44,6 +45,16 @@ const SentRequestsScreen: React.FC = () => {
   const { themeColors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
+  const inviteNavigatingRef = useRef(false);
+
+  const handleInviteNow = () => {
+    if (inviteNavigatingRef.current) return;
+    inviteNavigatingRef.current = true;
+    goToHomeTab(navigation);
+    setTimeout(() => {
+      inviteNavigatingRef.current = false;
+    }, 500);
+  };
   const route = useRoute<any>();
   const {
     setViewMyProfile,
@@ -639,7 +650,7 @@ const SentRequestsScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.inviteNowBtnWrapper}
             activeOpacity={0.8}
-            onPress={() => navigation.navigate('Home')}
+            onPress={handleInviteNow}
           >
             <LinearGradient
               colors={[themeColors.primary, themeColors.secondary]}

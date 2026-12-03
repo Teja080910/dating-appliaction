@@ -8,6 +8,48 @@ export const navigationRef =
         navigate: () => undefined,
       } as any);
 
+/**
+ * Switches to the Discover/Home tab using the nearest tab navigator.
+ * Using navigate('Home') from a nested stack can push/reset the navigator and
+ * produce a visible flash, so prefer jumpTo on the tab navigator when present.
+ */
+export function goToHomeTab(navigation: any, homeRouteName = 'Home'): void {
+  if (!navigation) return;
+
+  const candidates: any[] = [navigation];
+  try {
+    let parent = typeof navigation.getParent === 'function' ? navigation.getParent() : null;
+    while (parent && candidates.length < 5) {
+      candidates.push(parent);
+      parent = typeof parent.getParent === 'function' ? parent.getParent() : null;
+    }
+  } catch {}
+
+  for (const nav of candidates) {
+    try {
+      const state = typeof nav.getState === 'function' ? nav.getState() : null;
+      const routeNames: string[] = Array.isArray(state?.routeNames) ? state.routeNames : [];
+      const routes: any[] = Array.isArray(state?.routes) ? state.routes : [];
+      const hasHome =
+        routeNames.includes(homeRouteName) ||
+        routes.some((route: any) => route?.name === homeRouteName);
+      if (hasHome && typeof nav.jumpTo === 'function') {
+        nav.jumpTo(homeRouteName);
+        return;
+      }
+    } catch {}
+  }
+
+  try {
+    navigation.navigate('BottomTabs', { screen: homeRouteName });
+    return;
+  } catch {}
+
+  try {
+    navigation.navigate(homeRouteName);
+  } catch {}
+}
+
 export function navigate(name: string, params?: any) {
   if (navigationRef && typeof navigationRef.isReady === 'function' && navigationRef.isReady()) {
     navigationRef.navigate(name, params);

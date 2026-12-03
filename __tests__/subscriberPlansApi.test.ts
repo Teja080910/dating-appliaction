@@ -218,4 +218,32 @@ describe('Subscriber Plans API Integration (/subscriber/plans)', () => {
   test('falls back to subscription status when plans are still loading', () => {
     expect(resolvePlanDailyLimit('PREMIUM', [], 7)).toBe(7);
   });
+
+  test('shows Price unavailable when the DB price is missing or zero', () => {
+    const plan = normalizeBackendPlan({
+      plan: 'PREMIUM',
+      displayName: 'Premium',
+      price: 0,
+      durationDays: 180,
+      dailyRequestLimit: 20,
+      unlimited: false,
+    });
+
+    expect(plan.price).toBe('Price unavailable');
+    expect(plan.priceAvailable).toBe(false);
+    expect(plan.amount).toBe(0);
+  });
+
+  test('does not invent a duration or daily limit without DB values', () => {
+    expect(resolvePlanDurationDays('PREMIUM', [])).toBe(0);
+    expect(resolvePlanDailyLimit('PREMIUM', [], undefined)).toBeNull();
+  });
+
+  test('returns no plans instead of hardcoded fallbacks when the API fails', async () => {
+    const getSpy = jest.spyOn(apiClient, 'get').mockRejectedValue(new Error('offline'));
+
+    await expect(fetchSubscriberPlans()).resolves.toEqual([]);
+
+    getSpy.mockRestore();
+  });
 });

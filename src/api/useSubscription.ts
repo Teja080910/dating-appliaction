@@ -165,6 +165,7 @@ export interface ClientSubscriptionPlan {
   label: string;
   name: string;
   price: string;
+  priceAvailable: boolean;
   amount: number;
   unit: string;
   billedText: string;
@@ -184,74 +185,42 @@ export interface ClientSubscriptionPlan {
   badge?: 'POPULAR' | 'BEST VALUE' | string;
 }
 
-export const DEFAULT_SUBSCRIPTION_PLANS: BackendSubscriptionPlan[] = [
-  {
-    plan: 'STANDARD',
-    displayName: 'Standard',
-    price: 1,
-    durationDays: 120,
-    dailyRequestLimit: 10,
-    unlimited: false,
-    limitLabel: '10 requests/day',
-    tagline: 'Invite up to 10 members per day',
-    description: 'Standard Plan: 10 daily connection requests for 120 days.',
-    worldwideSearch: false,
-    eliteBadge: false,
-    priorityHandoff: false,
-    popular: false,
-    bestValue: false,
-  },
-  {
-    plan: 'PREMIUM',
-    displayName: 'Premium',
-    price: 2,
-    durationDays: 180,
-    dailyRequestLimit: 20,
-    unlimited: false,
-    limitLabel: '20 requests/day',
-    tagline: 'Invite up to 20 members per day',
-    description: 'Premium Plan: 20 daily connection requests for 180 days.',
-    worldwideSearch: false,
-    eliteBadge: false,
-    priorityHandoff: false,
-    popular: true,
-    bestValue: false,
-  },
-  {
-    plan: 'ELITE',
-    displayName: 'Elite',
-    price: 3,
-    durationDays: 365,
-    dailyRequestLimit: null,
-    unlimited: true,
-    limitLabel: 'Unlimited requests',
-    tagline: 'Invite unlimited members per day',
-    description: 'Elite Plan: unlimited daily connection requests for 365 days.',
-    worldwideSearch: false,
-    eliteBadge: false,
-    priorityHandoff: false,
-    popular: false,
-    bestValue: true,
-  },
-];
-
 export const normalizeBackendPlan = (item: any): ClientSubscriptionPlan => {
   const planCode = toBackendPlanName(item?.plan || item?.id || item?.type || 'STANDARD');
-  const displayName = item?.displayName || item?.name || item?.label || (planCode === 'STANDARD' ? 'Standard' : planCode === 'PREMIUM' ? 'Premium' : 'Elite');
-  const priceNum = typeof item?.price === 'number' ? item.price : Number(item?.price || item?.amount || 0);
-  const duration = typeof item?.durationDays === 'number' ? item.durationDays : Number(item?.durationDays || (planCode === 'STANDARD' ? 120 : planCode === 'PREMIUM' ? 180 : 365));
-  const unlimited = Boolean(item?.unlimited || (item?.dailyRequestLimit == null && item?.unlimited !== false));
+  const displayName = item?.displayName || item?.name || item?.label || planCode;
+
+  // Prices come only from the backend. Never invent a price when the DB value
+  // is missing or zero; the UI shows "Price unavailable" and disables checkout.
+  const rawPrice = item?.price ?? item?.amount;
+  const parsedPrice =
+    typeof rawPrice === 'number'
+      ? rawPrice
+      : Number(String(rawPrice ?? '').replace(/[^0-9.]/g, ''));
+  const priceAvailable = Number.isFinite(parsedPrice) && parsedPrice > 0;
+  const amount = priceAvailable ? parsedPrice : 0;
+
+  const parsedDuration = Number(item?.durationDays);
+  const durationDays =
+    Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 0;
+  const billedText = durationDays > 0 ? `${durationDays} Days` : 'Duration unavailable';
+
+  const unlimited = item?.unlimited === true;
   const numericDailyLimit =
     item?.dailyRequestLimit != null ? Number(item.dailyRequestLimit) : null;
   const hasNumericDailyLimit =
-    numericDailyLimit !== null && Number.isFinite(numericDailyLimit);
-  // Always derive the visible limit from the numeric dailyRequestLimit so the
-  // card can never show a stale limitLabel after a DB limit change.
+    numericDailyLimit !== null &&
+    Number.isFinite(numericDailyLimit) &&
+    numericDailyLimit >= 0;
   const limitLabel = unlimited
     ? 'Unlimited requests'
     : hasNumericDailyLimit
     ? `${numericDailyLimit} request${numericDailyLimit === 1 ? '' : 's'}/day`
-    : item?.limitLabel || '10 requests/day';
+    : item?.limitLabel || 'Limit unavailable';
+  const contactView = unlimited
+    ? 'UNLIMITED'
+    : hasNumericDailyLimit
+    ? String(numericDailyLimit)
+    : '';
   const popular = Boolean(item?.popular);
   const bestValue = Boolean(item?.bestValue);
 
@@ -261,16 +230,17 @@ export const normalizeBackendPlan = (item: any): ClientSubscriptionPlan => {
     type: planCode,
     label: displayName,
     name: displayName,
-    price: `₹${priceNum || (planCode === 'STANDARD' ? 1 : planCode === 'PREMIUM' ? 2 : 3)}`,
-    amount: priceNum || (planCode === 'STANDARD' ? 1 : planCode === 'PREMIUM' ? 2 : 3),
+    price: priceAvailable ? `₹${amount}` : 'Price unavailable',
+    priceAvailable,
+    amount,
     unit: '',
-    billedText: `${duration} Days`,
+    billedText,
     subText: limitLabel,
-    durationDays: duration,
-    dailyRequestLimit: unlimited ? null : (hasNumericDailyLimit ? numericDailyLimit : (planCode === 'PREMIUM' ? 20 : 10)),
+    durationDays,
+    dailyRequestLimit: unlimited ? null : hasNumericDailyLimit ? numericDailyLimit : null,
     unlimited,
     limitLabel,
-    contactView: unlimited ? 'UNLIMITED' : String(hasNumericDailyLimit ? numericDailyLimit : (planCode === 'PREMIUM' ? 20 : 10)),
+    contactView,
     tagline: item?.tagline || '',
     description: item?.description || '',
     worldwideSearch: Boolean(item?.worldwideSearch),
@@ -313,7 +283,8 @@ export const resolvePlanDailyLimit = (
     return Number(fallbackLimit);
   }
 
-  return planCode === 'ELITE' ? null : planCode === 'PREMIUM' ? 20 : 10;
+  // No DB plan data and no status fallback: the limit is unknown.
+  return null;
 };
 
 /**
@@ -334,7 +305,8 @@ export const resolvePlanDurationDays = (
     return duration;
   }
 
-  return planCode === 'ELITE' ? 365 : planCode === 'PREMIUM' ? 180 : 120;
+  // Unknown until the DB plans load.
+  return 0;
 };
 
 export const fetchSubscriberPlans = async (): Promise<ClientSubscriptionPlan[]> => {
@@ -357,11 +329,12 @@ export const fetchSubscriberPlans = async (): Promise<ClientSubscriptionPlan[]> 
     }
   } catch (err: any) {
     if (__DEV__) {
-      console.warn('⚠️ [Subscription] Failed to fetch /subscriber/plans, falling back to defaults:', err?.message || err);
+      console.warn('⚠️ [Subscription] Failed to fetch subscriber plans:', err?.message || err);
     }
   }
 
-  return DEFAULT_SUBSCRIPTION_PLANS.map(normalizeBackendPlan);
+  // No hardcoded fallback plans: the paywall must use DB plans only.
+  return [];
 };
 
 export const useSubscriberPlans = () => {
@@ -423,11 +396,15 @@ export const useSubscription = (userId?: string | null) => {
         );
 
       const durationDays = resolvePlanDurationDays(targetPlan, plansQuery.data);
-      const endDate = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
       await AsyncStorage.setItem('isSubscribed', 'true');
       await AsyncStorage.setItem('@subscription_plan', targetPlan);
-      await AsyncStorage.setItem('@subscription_endDate', endDate);
-      await AsyncStorage.setItem('@subscription_remainingDays', String(durationDays));
+      if (durationDays > 0) {
+        const endDate = new Date(
+          Date.now() + durationDays * 24 * 60 * 60 * 1000,
+        ).toISOString();
+        await AsyncStorage.setItem('@subscription_endDate', endDate);
+        await AsyncStorage.setItem('@subscription_remainingDays', String(durationDays));
+      }
 
       return response.data;
     },
@@ -470,15 +447,17 @@ export const useSubscription = (userId?: string | null) => {
         params: resolvedUserId ? { userId: resolvedUserId, plan: targetPlan } : { plan: targetPlan },
       });
 
-      // Calculate end date based on plan
+      // Cache subscription locally using the DB-provided duration only.
       const durationDays = resolvePlanDurationDays(targetPlan, plansQuery.data);
-      const endDate = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
-
-      // Cache subscription locally
       await AsyncStorage.setItem('isSubscribed', 'true');
       await AsyncStorage.setItem('@subscription_plan', targetPlan);
-      await AsyncStorage.setItem('@subscription_endDate', endDate);
-      await AsyncStorage.setItem('@subscription_remainingDays', String(durationDays));
+      if (durationDays > 0) {
+        const endDate = new Date(
+          Date.now() + durationDays * 24 * 60 * 60 * 1000,
+        ).toISOString();
+        await AsyncStorage.setItem('@subscription_endDate', endDate);
+        await AsyncStorage.setItem('@subscription_remainingDays', String(durationDays));
+      }
       return response.data;
     },
     onSuccess: async () => {
@@ -677,7 +656,7 @@ export const useSubscription = (userId?: string | null) => {
     createOrder,
     razorpayWebhook,
 
-    plans: plansQuery.data || DEFAULT_SUBSCRIPTION_PLANS.map(normalizeBackendPlan),
+    plans: plansQuery.data || [],
     isLoadingPlans: plansQuery.isLoading,
     refetchPlans: plansQuery.refetch,
     usePlans: useSubscriberPlans,

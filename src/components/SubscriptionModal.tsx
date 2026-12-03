@@ -21,8 +21,6 @@ import {
   useSubscription,
   toBackendPlanName,
   useSubscriberPlans,
-  DEFAULT_SUBSCRIPTION_PLANS,
-  normalizeBackendPlan,
   ClientSubscriptionPlan,
 } from '../api/useSubscription';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -41,91 +39,6 @@ interface SubscriptionModalProps {
 type SupportedPaymentMode = 'upi' | 'card' | 'netbanking' | 'wallet';
 type RazorpayCheckoutOptions = Parameters<typeof RazorpayCheckout.open>[0];
 type RazorpayCheckoutResponse = Awaited<ReturnType<typeof RazorpayCheckout.open>>;
-
-const FALLBACK_DEFAULT_PLANS: ClientSubscriptionPlan[] = [
-  {
-    id: 'STANDARD',
-    canonicalId: 'STANDARD',
-    type: 'STANDARD',
-    label: 'Standard',
-    name: 'Standard',
-    price: '₹1',
-    amount: 1,
-    unit: '',
-    billedText: '120 Days',
-    subText: '10 requests/day',
-    durationDays: 120,
-    dailyRequestLimit: 10,
-    unlimited: false,
-    limitLabel: '10 requests/day',
-    contactView: '10',
-    tagline: 'Invite up to 10 members per day',
-    description: 'Standard Plan: 10 daily connection requests for 120 days.',
-    worldwideSearch: false,
-    eliteBadge: false,
-    priorityHandoff: false,
-    popular: false,
-    bestValue: false,
-    badge: undefined,
-  },
-  {
-    id: 'PREMIUM',
-    canonicalId: 'PREMIUM',
-    type: 'PREMIUM',
-    label: 'Premium',
-    name: 'Premium',
-    price: '₹2',
-    amount: 2,
-    unit: '',
-    billedText: '180 Days',
-    subText: '20 requests/day',
-    durationDays: 180,
-    dailyRequestLimit: 20,
-    unlimited: false,
-    limitLabel: '20 requests/day',
-    contactView: '20',
-    tagline: 'Invite up to 20 members per day',
-    description: 'Premium Plan: 20 daily connection requests for 180 days.',
-    worldwideSearch: false,
-    eliteBadge: false,
-    priorityHandoff: false,
-    popular: true,
-    bestValue: false,
-    badge: 'POPULAR',
-  },
-  {
-    id: 'ELITE',
-    canonicalId: 'ELITE',
-    type: 'ELITE',
-    label: 'Elite',
-    name: 'Elite',
-    price: '₹3',
-    amount: 3,
-    unit: '',
-    billedText: '365 Days',
-    subText: 'Unlimited requests',
-    durationDays: 365,
-    dailyRequestLimit: null,
-    unlimited: true,
-    limitLabel: 'Unlimited requests',
-    contactView: 'UNLIMITED',
-    tagline: 'Invite unlimited members per day',
-    description: 'Elite Plan: unlimited daily connection requests for 365 days.',
-    worldwideSearch: false,
-    eliteBadge: false,
-    priorityHandoff: false,
-    popular: false,
-    bestValue: true,
-    badge: 'BEST VALUE',
-  },
-];
-
-const getPlans = (): ClientSubscriptionPlan[] => {
-  if (Array.isArray(DEFAULT_SUBSCRIPTION_PLANS) && typeof normalizeBackendPlan === 'function') {
-    return DEFAULT_SUBSCRIPTION_PLANS.map(normalizeBackendPlan);
-  }
-  return FALLBACK_DEFAULT_PLANS;
-};
 
 type BenefitSlide = {
   id: string;
@@ -458,8 +371,11 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const subscriberPlansHook = typeof useSubscriberPlans === 'function' ? useSubscriberPlans() : null;
   const plans: ClientSubscriptionPlan[] = useMemo(() => {
     const list = subscriberPlansHook?.data || subHook?.plans;
-    return Array.isArray(list) && list.length > 0 ? list : getPlans();
+    return Array.isArray(list) ? list : [];
   }, [subscriberPlansHook?.data, subHook?.plans]);
+  const plansLoading = Boolean(
+    subscriberPlansHook?.isLoading || subHook?.isLoadingPlans,
+  );
   const refetchPlans = subscriberPlansHook?.refetch;
   const [loading, setLoading] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState('PREMIUM');
@@ -602,7 +518,17 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   };
 
   const selectedPlan = useMemo(() => {
-    return plans.find((p) => p.id === selectedPlanId) || plans[0] || getPlans()[0];
+    return plans.find((p) => p.id === selectedPlanId) || plans[0] || null;
+  }, [plans, selectedPlanId]);
+
+  const selectedPlanPurchasable = Boolean(selectedPlan?.priceAvailable);
+
+  // If the DB uses plan ids other than the default, select the first real plan.
+  useEffect(() => {
+    if (plans.length === 0) return;
+    if (!plans.some((plan) => plan.id === selectedPlanId)) {
+      setSelectedPlanId(plans[0].id);
+    }
   }, [plans, selectedPlanId]);
 
   const isSelectedActive = Boolean(activePlan && activePlan === selectedPlanId);
@@ -629,14 +555,18 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       setIsSubscribed(true);
       await AsyncStorage.setItem('isSubscribed', 'true');
       await AsyncStorage.setItem('@subscription_plan', backendPlan);
-      const activatedPlan = plans.find((plan) => plan.id === planId) || plans[0] || getPlans()[0];
-      const durationDays = activatedPlan?.durationDays || 120;
-      const endDate = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
-      await AsyncStorage.setItem('@subscription_endDate', endDate);
-      await AsyncStorage.setItem('@subscription_remainingDays', String(durationDays));
+      const activatedPlan = plans.find((plan) => plan.id === planId) || plans[0] || null;
+      const durationDays = activatedPlan?.durationDays || 0;
+      if (durationDays > 0) {
+        const endDate = new Date(
+          Date.now() + durationDays * 24 * 60 * 60 * 1000,
+        ).toISOString();
+        await AsyncStorage.setItem('@subscription_endDate', endDate);
+        await AsyncStorage.setItem('@subscription_remainingDays', String(durationDays));
+        setActiveEndDate(endDate);
+      }
       setActivePlan(backendPlan);
-      setActiveDaysLeft(durationDays);
-      setActiveEndDate(endDate);
+      setActiveDaysLeft(durationDays > 0 ? durationDays : null);
       refetchStatus?.();
 
       onClose();
@@ -657,10 +587,36 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const handleUpgradePress = async () => {
     if (loading) return;
 
+    if (!selectedPlan) {
+      alert(
+        t('common.subscriptionmodal.plans_unavailable_title', {
+          defaultValue: 'Plans unavailable',
+        }),
+        t('common.subscriptionmodal.plans_unavailable_desc', {
+          defaultValue:
+            'We could not load subscription plans from the server. Please check your connection and try again.',
+        }),
+      );
+      return;
+    }
+
+    if (!selectedPlan.priceAvailable) {
+      alert(
+        t('common.subscriptionmodal.price_unavailable_title', {
+          defaultValue: 'Price unavailable',
+        }),
+        t('common.subscriptionmodal.price_unavailable_desc', {
+          defaultValue:
+            'This plan has no price in the database. Please try again later or contact support.',
+        }),
+      );
+      return;
+    }
+
     if (isSelectedActive) {
       alert(
         'Active Subscription',
-        `You currently have the ${selectedPlan.name} Plan active (${activeDaysLeft !== null ? `${activeDaysLeft} days remaining` : 'Active'}). Would you like to extend your plan?`,
+        `You currently have the ${selectedPlan?.name || 'current'} Plan active (${activeDaysLeft !== null ? `${activeDaysLeft} days remaining` : 'Active'}). Would you like to extend your plan?`,
         [
           { text: t('profile.additionaluploadsection.cancel'), style: 'cancel', onPress: () => setLoading(false) },
           {
@@ -687,10 +643,24 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         return;
       }
 
+      if (!selectedPlan || !selectedPlan.priceAvailable) {
+        alert(
+          t('common.subscriptionmodal.price_unavailable_title', {
+            defaultValue: 'Price unavailable',
+          }),
+          t('common.subscriptionmodal.price_unavailable_desc', {
+            defaultValue:
+              'This plan has no price in the database. Please try again later or contact support.',
+          }),
+        );
+        setLoading(false);
+        return;
+      }
+
       let normalizedOrder: any = null;
       try {
         const orderData = await createOrder.mutateAsync({
-          plan: selectedPlanId,
+          plan: selectedPlan.id,
         });
         normalizedOrder = normalizeOrderResponse(orderData);
       } catch (orderErr: any) {
@@ -728,7 +698,8 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         currency: normalizedOrder.currency,
         name: normalizedOrder.name,
         description:
-          normalizedOrder.description || t('common.subscriptionmodal.amara_plan', { selectedPlanId }),
+          normalizedOrder.description ||
+          t('common.subscriptionmodal.amara_plan', { selectedPlanId: selectedPlan.id }),
         image:
           normalizedOrder.image ||
           'https://cdn-icons-png.flaticon.com/512/2111/2111646.png',
@@ -749,7 +720,7 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         },
         notes: {
           ...(normalizedOrder.notes || {}),
-          plan: selectedPlanId,
+          plan: selectedPlan.id,
           paymentMode: selectedPaymentMode,
         },
         modal: {
@@ -769,7 +740,7 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         paymentData.razorpay_order_id,
         paymentData.razorpay_payment_id,
         paymentData.razorpay_signature,
-        selectedPlanId
+        selectedPlan.id
       );
     } catch (error: any) {
       console.warn('Payment Error:', error?.message || error);
@@ -901,6 +872,35 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
           </View>
 
           {/* Plan Cards */}
+          {plans.length === 0 ? (
+            <View style={styles.plansEmptyState}>
+              <Icon
+                name="alert-circle-outline"
+                size={22}
+                color={themeColors.textSecondary}
+              />
+              <Text style={[styles.plansEmptyText, { color: themeColors.textSecondary }]}>
+                {plansLoading
+                  ? t('common.subscriptionmodal.loading_plans', {
+                      defaultValue: 'Loading plans…',
+                    })
+                  : t('common.subscriptionmodal.plans_unavailable_title', {
+                      defaultValue: 'Plans unavailable',
+                    })}
+              </Text>
+              {!plansLoading && typeof refetchPlans === 'function' ? (
+                <TouchableOpacity
+                  style={styles.plansRetryBtn}
+                  onPress={() => refetchPlans?.()}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.plansRetryText, { color: themeColors.primary }]}>
+                    {t('common.subscriptionmodal.retry', { defaultValue: 'Retry' })}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : (
           <View style={styles.plansRow}>
             {plans.map((plan) => {
               const isSelected = selectedPlanId === plan.id;
@@ -1002,29 +1002,33 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               );
             })}
           </View>
+          )}
 
           {/* Plan note / disclaimer */}
           <Text style={styles.disclaimerText}>
             {isSelectedActive
               ? t('common.subscriptionmodal.plan_active_days_remaining', {
-                  plan: selectedPlan.name,
+                  plan: selectedPlan?.name || '',
                   days: activeDaysLeft ?? 0,
-                  defaultValue: `You currently have the ${selectedPlan.name} Plan active (${activeDaysLeft !== null ? `${activeDaysLeft} days remaining` : 'Active'}).`,
+                  defaultValue: `You currently have the ${selectedPlan?.name || 'current'} Plan active (${activeDaysLeft !== null ? `${activeDaysLeft} days remaining` : 'Active'}).`,
                 })
-              : selectedPlan.description || (
-                  selectedPlanId === 'ELITE'
-                    ? t('common.subscriptionmodal.elite_plan_desc', { defaultValue: 'Elite Plan: Unlimited daily connection requests for 365 days.' })
-                    : selectedPlanId === 'PREMIUM'
-                    ? t('common.subscriptionmodal.premium_plan_desc', { defaultValue: 'Premium Plan: 20 daily connection requests for 180 days.' })
-                    : t('common.subscriptionmodal.standard_plan_desc', { defaultValue: 'Standard Plan: 10 daily connection requests for 120 days.' })
-                )}
+              : selectedPlan?.description ||
+                (plans.length === 0
+                  ? t('common.subscriptionmodal.plans_unavailable_desc', {
+                      defaultValue:
+                        'We could not load subscription plans from the server. Please check your connection and try again.',
+                    })
+                  : '')}
           </Text>
 
           {/* Subscribe CTA */}
           <TouchableOpacity
-            style={styles.subscribeButton}
+            style={[
+              styles.subscribeButton,
+              !selectedPlanPurchasable && !isSelectedActive && styles.subscribeButtonDisabled,
+            ]}
             onPress={handleUpgradePress}
-            disabled={loading}
+            disabled={loading || (!selectedPlanPurchasable && !isSelectedActive)}
             activeOpacity={0.85}
           >
             <LinearGradient
@@ -1050,7 +1054,17 @@ const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                           plan: selectedPlan?.label,
                           defaultValue: `Active Plan (${selectedPlan?.label})`,
                         })
-                      : t('common.subscriptionmodal.subscribe')}
+                      : selectedPlanPurchasable
+                      ? t('common.subscriptionmodal.subscribe', {
+                          defaultValue: 'Subscribe',
+                        })
+                      : plans.length === 0
+                      ? t('common.subscriptionmodal.plans_unavailable_title', {
+                          defaultValue: 'Plans unavailable',
+                        })
+                      : t('common.subscriptionmodal.price_unavailable_title', {
+                          defaultValue: 'Price unavailable',
+                        })}
                   </Text>
                 </View>
               )}
@@ -1173,6 +1187,34 @@ function createStyles(colors: any, isDark: boolean = true) {
       paddingHorizontal: 20,
       marginTop: 30,
       gap: 12,
+    },
+    plansEmptyState: {
+      marginTop: 30,
+      marginHorizontal: 20,
+      paddingVertical: 22,
+      paddingHorizontal: 18,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border || colors.glassBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+    },
+    plansEmptyText: {
+      fontSize: 14,
+      fontWeight: '600',
+      textAlign: 'center',
+    },
+    plansRetryBtn: {
+      paddingVertical: 8,
+      paddingHorizontal: 18,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border || colors.glassBorder,
+    },
+    plansRetryText: {
+      fontSize: 14,
+      fontWeight: '700',
     },
     planCard: {
       flex: 1,
@@ -1322,6 +1364,9 @@ function createStyles(colors: any, isDark: boolean = true) {
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.35,
       shadowRadius: 8,
+    },
+    subscribeButtonDisabled: {
+      opacity: 0.55,
     },
     subscribeGradient: {
       flex: 1,

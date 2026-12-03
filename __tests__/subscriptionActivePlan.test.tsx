@@ -17,6 +17,37 @@ import SubscriptionModal from '../src/components/SubscriptionModal';
 import AppContext from '../src/context/CreateGlobalStateContext';
 
 jest.mock('../src/api/useSubscription', () => ({
+  useSubscriberPlans: () => ({
+    data: [
+      {
+        id: 'STANDARD',
+        canonicalId: 'STANDARD',
+        type: 'STANDARD',
+        label: 'Standard',
+        name: 'Standard',
+        price: '₹499',
+        priceAvailable: true,
+        amount: 499,
+        unit: '',
+        billedText: '120 Days',
+        subText: '10 requests/day',
+        durationDays: 120,
+        dailyRequestLimit: 10,
+        unlimited: false,
+        limitLabel: '10 requests/day',
+        contactView: '10',
+        tagline: '',
+        description: 'Standard Plan: 10 daily connection requests for 120 days.',
+        worldwideSearch: false,
+        eliteBadge: false,
+        priorityHandoff: false,
+        popular: false,
+        bestValue: false,
+      },
+    ],
+    isLoading: false,
+    refetch: jest.fn(),
+  }),
   useSubscription: () => ({
     createOrder: { mutateAsync: jest.fn() },
     verifyPayment: { mutateAsync: jest.fn() },
