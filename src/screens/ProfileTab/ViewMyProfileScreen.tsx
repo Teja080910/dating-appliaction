@@ -39,7 +39,6 @@ import { useMyProfile } from "../../api/useProfile";
 import { useMyTelegramStatus } from "../../api/useTelegram";
 import UserDetails from "../../components/ProfileTabComponents/ViewMyProfile/UserDetails";
 import NotificationBanner from "../../components/NotificationBanner";
-import SubscriptionModal from "../../components/SubscriptionModal";
 import AppContext from "../../context/CreateGlobalStateContext";
 import { Colors, useTheme } from "../../theme";
 import { useAlert } from "../../components/AlertModal";
@@ -176,14 +175,14 @@ const ViewMyProfileScreen = () => {
     setSelectedKids,
     verifiedSelfie,
     location,
-    paywallVisible,
     setPaywallVisible,
     isSubscribed,
     setIsSubscribed,
     phoneNumber: contextPhone,
   } = useContext(AppContext);
 
-  const [localPaywallVisible, setLocalPaywallVisible] = useState(false);
+  const [inviteJustSent, setInviteJustSent] = useState(false);
+  const inviteInFlightRef = useRef(false);
   const [myId, setMyId] = useState<string | null>(null);
   const [storedPhone, setStoredPhone] = useState<string>('');
   const [storedTelegram, setStoredTelegram] = useState<string>('');
@@ -224,7 +223,6 @@ const ViewMyProfileScreen = () => {
 
   const openSubscriptionPlans = () => {
     console.log('[ViewMyProfileScreen] openSubscriptionPlans: Opening plans modal');
-    setLocalPaywallVisible(true);
     setPaywallVisible?.(true);
   };
 
@@ -678,6 +676,7 @@ const ViewMyProfileScreen = () => {
 
   const handleLike = async () => {
     if (!numericTargetId || !myId) return;
+    if (inviteInFlightRef.current) return;
 
     if (isAlreadyInvited) {
       alert(t('profile.viewmyprofilescreen.already_invited'), t('profile.viewmyprofilescreen.you_have_already_sent_an_invitation_to_this_user'));
@@ -748,9 +747,15 @@ const ViewMyProfileScreen = () => {
 
     // Pass the verified sender ID explicitly. `myId` can be stale when the
     // session identity was repaired above, which made the API reject the like.
+    inviteInFlightRef.current = true;
     likeMutation.mutate({ senderId, receiverId: numericTargetId }, {
       onSuccess: () => {
-        connection.sentList.refetch();
+        // Keep the button in the "Invitation sent" state immediately so it
+        // can't flash back to "Send invite", then navigate on the next frame.
+        // The mutation already invalidates/refetches connection queries; an
+        // extra synchronous refetch here caused the profile to re-render and
+        // glitch during the MatchScreen transition.
+        setInviteJustSent(true);
         const matchedImage =
           mergedProfile?.profileImageUrl ||
           (Array.isArray(mergedProfile?.images) ? mergedProfile.images[0] : null) ||
@@ -761,7 +766,7 @@ const ViewMyProfileScreen = () => {
           profileImage ||
           (Array.isArray(contextImages) ? contextImages.find(Boolean) : null) ||
           null;
-        navigation.navigate('MatchScreen', {
+        const navPayload = {
           matchedUser: {
             id: numericTargetId,
             name: mergedProfile?.displayName || mergedProfile?.name || t('home.usercard.user'),
@@ -776,9 +781,15 @@ const ViewMyProfileScreen = () => {
             image: myImage,
             gender: gender || (isViewerWoman ? 'woman' : 'man'),
           },
-        });
+        };
+        // Let the "Invitation Sent" state paint before starting the transition;
+        // navigating in the same tick made the profile screen flicker.
+        setTimeout(() => {
+          navigation.navigate('MatchScreen', navPayload);
+        }, 80);
       },
     onError: (error: any) => {
+        inviteInFlightRef.current = false;
         console.log('[handleLike] Send failed:', {
           receiverId: numericTargetId,
           status: error?.response?.status,
@@ -1475,24 +1486,25 @@ const ViewMyProfileScreen = () => {
           <TouchableOpacity
             style={[
               styles.sendInvitePill,
-              (isPendingInvite || likeMutation.isPending) && styles.sendInvitePillDisabled,
+              (isPendingInvite || inviteJustSent || likeMutation.isPending) &&
+                styles.sendInvitePillDisabled,
             ]}
             activeOpacity={0.85}
             onPress={handleLike}
-            disabled={isPendingInvite || likeMutation.isPending}
+            disabled={isPendingInvite || inviteJustSent || likeMutation.isPending}
           >
-            {likeMutation.isPending ? (
+            {likeMutation.isPending && !inviteJustSent ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
               <View style={styles.sendInviteContent}>
                 <Icon
-                  name={isPendingInvite ? "check-circle" : "send"}
+                  name={isPendingInvite || inviteJustSent ? "check-circle" : "send"}
                   size={18}
                   color="#FFFFFF"
                   style={styles.sendInviteIcon}
                 />
                 <Text style={styles.sendInviteText}>
-                  {isPendingInvite
+                  {isPendingInvite || inviteJustSent
                     ? t('profile.viewmyprofilescreen.invitation_sent')
                     : t('profile.viewmyprofilescreen.send_invite')}
                 </Text>
@@ -1502,13 +1514,6 @@ const ViewMyProfileScreen = () => {
         </View>
       )}
       {AlertComponent}
-      <SubscriptionModal
-        visible={localPaywallVisible || Boolean(paywallVisible)}
-        onClose={() => {
-          setLocalPaywallVisible(false);
-          setPaywallVisible?.(false);
-        }}
-      />
     </SafeAreaView>
   );
 };

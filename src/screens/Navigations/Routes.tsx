@@ -156,7 +156,11 @@ const Routes = () => {
         <Stack.Screen name="SearchSettings" component={SearchScreen} />
         <Stack.Screen name="ProfileSettingsScreen" component={ProfileSettingsScreen} />
         <Stack.Screen name="ViewMyProfileScreen" component={ViewMyProfileScreen} />
-        <Stack.Screen name="MatchScreen" component={MatchScreen} />
+        <Stack.Screen
+          name="MatchScreen"
+          component={MatchScreen}
+          options={{ animation: 'fade' }}
+        />
         <Stack.Screen name="ChatDetailScreen" component={ChatDetailScreen} />
         <Stack.Screen name="MoreDetails" component={MoreDetailsScreen} />
         <Stack.Screen name="MoreInfoScreen" component={MoreInfoScreen} />
