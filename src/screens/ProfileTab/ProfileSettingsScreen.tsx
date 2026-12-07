@@ -26,6 +26,7 @@ import { getAuthSession } from '../../utils/session';
 import { useAlert } from '../../components/AlertModal';
 import { getUserFriendlyMessage } from '../../utils/userFriendlyMessages';
 import { dedupeImageUris, isDeletedPhotoUri } from '../../utils/imageHelpers';
+import { isVerifiedSelfieUri } from '../../utils/verifiedSelfie';
 import { parseDobToLocalDate, formatDateToDobString, calculateAgeFromDob } from '../../utils/dateUtils';
 import { t, useTranslation } from '../../i18n';
 
@@ -364,6 +365,9 @@ const ProfileSettingsScreen = () => {
         (await AsyncStorage.getItem('deleted_image_uris').catch(() => null))
       : null;
     const deletedList: string[] = deletedRaw ? JSON.parse(deletedRaw) : [];
+    const verifiedSelfieUri = await AsyncStorage.getItem('@amara_verified_selfie_photo').catch(
+      () => null,
+    );
 
     const liveContextPhotos = (images || []).filter((u): u is string => typeof u === 'string' && u.trim().length > 0);
     const sourcePhotos = liveContextPhotos.length > 0
@@ -372,7 +376,11 @@ const ProfileSettingsScreen = () => {
         ? currentPhotos
         : (images || []).filter((u): u is string => typeof u === 'string' && u.trim().length > 0));
 
-    const photosToSend = sourcePhotos.filter((u) => !isDeletedPhotoUri(u, deletedList, getAbsoluteUrl));
+    const photosToSend = sourcePhotos.filter(
+      (u) =>
+        !isDeletedPhotoUri(u, deletedList, getAbsoluteUrl) &&
+        !isVerifiedSelfieUri(u, verifiedSelfieUri),
+    );
 
     const persistLocalState = async (savePhone = true, photos = photosToSend) => {
       const cleanDob = formatDateToDobString(localDob);

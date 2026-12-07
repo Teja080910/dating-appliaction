@@ -28,6 +28,7 @@ import Icon from "react-native-vector-icons/Feather";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import apiClient, { getAbsoluteUrl, isApiHostedUrl } from "../../api/apiClient";
 import { readDeletedPhotoUris } from "../../utils/photoTombstones";
+import { isVerifiedSelfieUri } from "../../utils/verifiedSelfie";
 import { useConnection } from "../../api/useConnection";
 import {
   resolvePlanDailyLimit,
@@ -266,6 +267,7 @@ const ViewMyProfileScreen = () => {
   const { themeColors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(themeColors, isDark, cardWidth), [themeColors, isDark, cardWidth]);
   const [ownGalleryImages, setOwnGalleryImages] = useState<string[]>([]);
+  const [verifiedSelfieUri, setVerifiedSelfieUri] = useState<string>('');
   const [targetGalleryImages, setTargetGalleryImages] = useState<string[]>([]);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const { subscriptionStatus, plans: subscriptionPlans, refetchPlans } = useSubscription(myId);
@@ -472,6 +474,9 @@ const ViewMyProfileScreen = () => {
 
   useEffect(() => {
     void loadDeletedUris();
+    AsyncStorage.getItem('@amara_verified_selfie_photo')
+      .then((value) => setVerifiedSelfieUri(String(value || '').trim()))
+      .catch(() => {});
   }, [loadDeletedUris]);
 
   const connectionRef = useRef(connection);
@@ -896,13 +901,16 @@ const ViewMyProfileScreen = () => {
     const contextEnglishLevel =
       CANONICAL_ENGLISH_LEVELS[englishSkillLevel] || 'Medium';
     const contextPrimaryImage =
-      dedupeImageUris([profileImageUrl, profileImage, contextImages])[0] || null;
+      dedupeImageUris([profileImageUrl, profileImage, contextImages]).find(
+        (uri) => !isVerifiedSelfieUri(uri, verifiedSelfieUri),
+      ) || null;
 
     const filterOutDeleted = (list: (string | null | undefined)[]) => {
       if (!deletedUris || deletedUris.length === 0) return dedupeImageUris(list);
       return dedupeImageUris(list).filter((uri) => {
         if (!uri) return false;
         const clean = uri.trim();
+        if (isVerifiedSelfieUri(clean, verifiedSelfieUri)) return false;
         const abs = getAbsoluteUrl(clean) || clean;
         return !deletedUris.some((d) => {
           if (!d) return false;
@@ -1112,6 +1120,7 @@ const ViewMyProfileScreen = () => {
     selectedNetWorth,
     selectedSmoking,
     verifiedSelfie,
+    verifiedSelfieUri,
     contextImages,
     isTargetUserFetched,
     deletedUris,

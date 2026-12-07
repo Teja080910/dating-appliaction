@@ -33,6 +33,7 @@ import { Colors, useTheme } from '../../../theme';
 import { verifySingleProfilePhoto } from '../../../api/useFaceValidation';
 import { getAuthSession, isResolvedApiUserId, isSameUserId } from '../../../utils/session';
 import { getAuthToken, getUserId } from '../../../utils/sessionHelper';
+import { isVerifiedSelfieUri } from '../../../utils/verifiedSelfie';
 import { useAlert } from '../../AlertModal';
 import { requestPermissions } from '../../../utils/types/permission';
 import { t, useTranslation } from '../../../i18n';
@@ -327,15 +328,27 @@ const ProfilePhotoGrid: React.FC<ProfilePhotoGridProps> = ({
       void (async () => {
         const uid = localUserId || (await resolveActiveUserId());
         const deletedList = await getDeletedUris(uid);
+        const selfieMarker = await AsyncStorage.getItem('@amara_verified_selfie_photo').catch(
+          () => null,
+        );
         const validInitial = initialPhotos
           .filter(Boolean)
-          .filter((u) => !isDeletedUri(u, deletedList)) as string[];
+          .filter(
+            (u) =>
+              !isDeletedUri(u, deletedList) &&
+              !isVerifiedSelfieUri(u, selfieMarker),
+          ) as string[];
 
         // Check locally stored user_photos across scoped keys
         const storedRaw = await getStoredUserPhotos(uid);
         let storedSlots: (string | null)[] = [];
         if (Array.isArray(storedRaw)) {
-          storedSlots = storedRaw.filter((u) => u && !isDeletedUri(u, deletedList));
+          storedSlots = storedRaw.filter(
+            (u) =>
+              u &&
+              !isDeletedUri(u, deletedList) &&
+              !isVerifiedSelfieUri(u, selfieMarker),
+          );
         }
 
         // Prefer whichever source has more valid photos

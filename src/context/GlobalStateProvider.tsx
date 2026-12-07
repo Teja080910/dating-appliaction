@@ -14,6 +14,7 @@ import apiClient, { getAbsoluteUrl, SESSION_EXPIRED_EVENT } from '../api/apiClie
 import { isDeletedPhotoUri } from '../utils/imageHelpers';
 import { parseDobToLocalDate } from '../utils/dateUtils';
 import { normalizeEthnicity } from '../utils/ethnicity';
+import { isVerifiedSelfieUri } from '../utils/verifiedSelfie';
 
 const GlobalStateProvider = ({ children }: any) => {
   const queryClient = useQueryClient();
@@ -182,6 +183,7 @@ const GlobalStateProvider = ({ children }: any) => {
           deletedRaw,
           globalDeletedRaw,
           userScopedGender,
+          storedVerifiedSelfie,
         ] = await Promise.all([
           AsyncStorage.getItem('name'),
           AsyncStorage.getItem('displayName'),
@@ -199,6 +201,7 @@ const GlobalStateProvider = ({ children }: any) => {
           id ? AsyncStorage.getItem(`deleted_photos_${id}`).catch(() => null) : Promise.resolve(null),
           AsyncStorage.getItem('deleted_image_uris').catch(() => null),
           id ? AsyncStorage.getItem(`user_gender_${id}`).catch(() => null) : Promise.resolve(null),
+          AsyncStorage.getItem('@amara_verified_selfie_photo').catch(() => null),
         ]);
         if (storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system') {
           setThemeMode(storedTheme);
@@ -273,7 +276,11 @@ const GlobalStateProvider = ({ children }: any) => {
                 }
                 const deletedList: string[] = Array.from(deletedSet);
                 const filtered = parsed.map((u) =>
-                  u && isDeletedPhotoUri(u, deletedList, getAbsoluteUrl) ? null : u
+                  u &&
+                  (isDeletedPhotoUri(String(u), deletedList, getAbsoluteUrl) ||
+                    isVerifiedSelfieUri(String(u), storedVerifiedSelfie))
+                    ? null
+                    : u
                 );
                 while (filtered.length < MAX_PROFILE_IMAGES) filtered.push(null);
                 setImages(filtered);
@@ -293,6 +300,9 @@ const GlobalStateProvider = ({ children }: any) => {
             if (id) {
               AsyncStorage.setItem(`user_profile_photo_${id}`, storedProfileImage).catch(() => {});
             }
+          }
+          if (isVerifiedSelfieUri(effectiveProfilePhoto, storedVerifiedSelfie)) {
+            effectiveProfilePhoto = null;
           }
           if (effectiveProfilePhoto) {
             try {
@@ -535,6 +545,7 @@ const GlobalStateProvider = ({ children }: any) => {
           userScopedProfilePhoto,
           phoneRemovedUid,
           phoneRemovedGlobal,
+          storedVerifiedSelfie,
         ] = await Promise.all([
           AsyncStorage.getItem('name'),
           AsyncStorage.getItem('displayName'),
@@ -548,6 +559,7 @@ const GlobalStateProvider = ({ children }: any) => {
           activeId ? AsyncStorage.getItem(`user_profile_photo_${activeId}`).catch(() => null) : Promise.resolve(null),
           activeId ? AsyncStorage.getItem(`@amara_phone_removed_${activeId}`).catch(() => null) : Promise.resolve(null),
           AsyncStorage.getItem('@amara_phone_removed_global').catch(() => null),
+          AsyncStorage.getItem('@amara_verified_selfie_photo').catch(() => null),
         ]);
 
         if (storedDisplayName) setDisplayName(storedDisplayName);
@@ -568,10 +580,21 @@ const GlobalStateProvider = ({ children }: any) => {
 
         // If explicit photos are emitted in the event, adopt them immediately without clobbering
         if (event?.photos && Array.isArray(event.photos) && event.photos.some(Boolean)) {
-          const slots = [...event.photos];
+          const slots: (string | null)[] = event.photos.map((u: unknown) =>
+            typeof u === 'string' && isVerifiedSelfieUri(u, storedVerifiedSelfie)
+              ? null
+              : typeof u === 'string'
+              ? u
+              : null,
+          );
           while (slots.length < MAX_PROFILE_IMAGES) slots.push(null);
           setImages(slots);
-          const pImg = event.photo || slots[0] || null;
+          const emittedPhoto =
+            typeof event.photo === 'string' &&
+            !isVerifiedSelfieUri(event.photo, storedVerifiedSelfie)
+              ? event.photo
+              : null;
+          const pImg = emittedPhoto || slots[0] || null;
           if (pImg) {
             setProfileImage(pImg);
             setProfileImageUrl(pImg);
@@ -589,10 +612,21 @@ const GlobalStateProvider = ({ children }: any) => {
             const parsed = JSON.parse(userScopedPhotos);
             if (Array.isArray(parsed) && parsed.some(Boolean)) {
               hasScopedPhotos = true;
-              const slots = [...parsed];
+              const slots: (string | null)[] = parsed.map((u: unknown) =>
+                typeof u === 'string' && isVerifiedSelfieUri(u, storedVerifiedSelfie)
+                  ? null
+                  : typeof u === 'string'
+                  ? u
+                  : null,
+              );
               while (slots.length < MAX_PROFILE_IMAGES) slots.push(null);
               setImages(slots);
-              const pImg = slots[0] || userScopedProfilePhoto || null;
+              const scopedPhoto =
+                typeof userScopedProfilePhoto === 'string' &&
+                !isVerifiedSelfieUri(userScopedProfilePhoto, storedVerifiedSelfie)
+                  ? userScopedProfilePhoto
+                  : null;
+              const pImg = slots[0] || scopedPhoto || null;
               setProfileImage(pImg);
               setProfileImageUrl(pImg);
             }
@@ -622,7 +656,10 @@ const GlobalStateProvider = ({ children }: any) => {
               const liveUrls = list
                 .map((item: any) => item?.imageUrl || item?.url || (typeof item === 'string' ? item : null))
                 .filter(Boolean)
-                .filter((u: string) => !isDeleted(u));
+                .filter(
+                  (u: string) =>
+                    !isDeleted(u) && !isVerifiedSelfieUri(u, storedVerifiedSelfie),
+                );
               if (liveUrls.length > 0 && !hasScopedPhotos) {
                 const slots = [...liveUrls];
                 while (slots.length < MAX_PROFILE_IMAGES) slots.push(null);

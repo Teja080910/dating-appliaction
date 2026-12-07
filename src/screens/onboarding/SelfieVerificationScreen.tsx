@@ -29,7 +29,8 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 import AppContext from '../../context/CreateGlobalStateContext';
 import { useProfile } from '../../api/useProfile';
-import { useUserImages, parseUploadResponse, getPhotoRejectionKind, getPhotoRejectionCopy } from '../../api/useImages';
+import { getPhotoRejectionKind, getPhotoRejectionCopy } from '../../api/useImages';
+import { isVerifiedSelfieUri } from '../../utils/verifiedSelfie';
 import AttractiveLogo from '../../components/AttractiveLogo';
 import { useTheme, Colors } from '../../theme';
 import { useAlert } from '../../components/AlertModal';
@@ -128,7 +129,6 @@ const SelfieVerificationScreen = ({ navigation, route }: any) => {
   const scanLineAnim = useRef(new Animated.Value(0)).current;
 
   const { verifySelfie, uploadSelfie } = useProfile();
-  const { uploadImage } = useUserImages();
 
   // 1. Proactively check camera permission on mount and focus
   const checkCameraPermission = useCallback(async () => {
@@ -455,7 +455,7 @@ const SelfieVerificationScreen = ({ navigation, route }: any) => {
     [dismissBottomToast, toastOpacity, toastTranslateY],
   );
 
-  // 7. Confirm & Sync to Backend + Pre-fill Slot 0 for Step 4
+  // 7. Confirm & sync the reference selfie to the backend
   const handleConfirmVerification = async () => {
     if (!capturedPhotoUri || isSubmitting || !scanComplete) return;
 
@@ -467,7 +467,7 @@ const SelfieVerificationScreen = ({ navigation, route }: any) => {
       // 1. Upload the reference selfie, then have the backend verify it. This
       //    MUST succeed before anything is marked verified: every later gallery
       //    photo is matched against this selfie.
-      let spotPhotoUri = capturedPhotoUri;
+      const spotPhotoUri = capturedPhotoUri;
       try {
         await uploadSelfie.mutateAsync({
           photo: {
@@ -478,35 +478,8 @@ const SelfieVerificationScreen = ({ navigation, route }: any) => {
           uid: uid ? String(uid) : undefined,
         });
 
-        // The backend refuses to verify before the account has a profile photo
-        // ("Upload a profile photo first."), so during onboarding the selfie
-        // also becomes the first gallery image. When re-verifying from Edit
-        // Profile the user already has photos, so keep the reference selfie
-        // separate from the gallery (Glambu behaviour).
-        if (!isReVerify) {
-          const uploaded = parseUploadResponse(
-            await uploadImage.mutateAsync({
-              photo: {
-                uri: capturedPhotoUri,
-                name: `selfie_${Date.now()}.jpg`,
-                type: 'image/jpeg',
-              },
-            })
-          );
-          if (uploaded.imageUrl) {
-            spotPhotoUri = uploaded.imageUrl;
-          }
-          if (uploaded.id) {
-            try {
-              const idsKey = '@amara_onboarding_image_ids';
-              const rawIds = await AsyncStorage.getItem(idsKey);
-              const ids = rawIds ? JSON.parse(rawIds) : {};
-              ids[0] = uploaded.id;
-              await AsyncStorage.setItem(idsKey, JSON.stringify(ids));
-            } catch {}
-          }
-        }
-
+        // The backend now stores this as the reference selfie only. It must not
+        // be added to the profile gallery.
         await verifySelfie.mutateAsync({
           uid: uid ? String(uid) : undefined,
         });
@@ -564,28 +537,49 @@ const SelfieVerificationScreen = ({ navigation, route }: any) => {
 
       // 2. Mark verified in storage and state only after the backend agreed
       await AsyncStorage.setItem('@selfie_verified', 'true');
-      if (spotPhotoUri) {
-        // Remember which photo is the verified selfie so Edit Profile refuses
-        // to delete it.
+      const previousSelfieMarker = await AsyncStorage.getItem('@amara_verified_selfie_photo').catch(
+        () => null,
+      );
+      // Keep an existing remote marker (old gallery selfie) so it can still be
+      // filtered from the server response. A fresh onboarding stores the local
+      // reference URI.
+      if (spotPhotoUri && !previousSelfieMarker) {
         await AsyncStorage.setItem('@amara_verified_selfie_photo', String(spotPhotoUri));
       }
       setVerifiedSelfie?.(true);
 
-      // 3. Onboarding only: pre-fill slot 0 so Step 4 (UploadImageScreen) has
-      // one verified face photo ready. Re-verification leaves the gallery
-      // untouched.
-      if (!isReVerify) {
-        const currentSlots = Array.isArray(images) ? [...images] : Array(6).fill(null);
-        while (currentSlots.length < 6) currentSlots.push(null);
-        currentSlots[0] = spotPhotoUri;
-        setImages?.(currentSlots);
-        setProfileImage?.(spotPhotoUri);
-        setProfileImageUrl?.(spotPhotoUri);
-        AsyncStorage.setItem('onboardingImages', JSON.stringify(currentSlots)).catch(() => {});
-        AsyncStorage.setItem('profileImage', spotPhotoUri).catch(() => {});
-        if (uid) {
-          AsyncStorage.setItem(`user_photos_${String(uid)}`, JSON.stringify(currentSlots)).catch(() => {});
-          AsyncStorage.setItem(`user_profile_photo_${String(uid)}`, spotPhotoUri).catch(() => {});
+      // 3. The selfie stays reference-only. Remove any selfie left in the
+      // slots by the old flow and promote the first real photo as primary.
+      if (!isReVerify && previousSelfieMarker && Array.isArray(images)) {
+        let changed = false;
+        const cleaned = images.map((image) => {
+          if (image && isVerifiedSelfieUri(image, previousSelfieMarker)) {
+            changed = true;
+            return null;
+          }
+          return image;
+        });
+        if (changed) {
+          const firstReal =
+            cleaned.find(
+              (image): image is string =>
+                typeof image === 'string' && image.trim().length > 0,
+            ) || null;
+          setImages?.(cleaned);
+          setProfileImage?.(firstReal);
+          setProfileImageUrl?.(firstReal);
+          AsyncStorage.setItem('onboardingImages', JSON.stringify(cleaned)).catch(() => {});
+          if (firstReal) {
+            AsyncStorage.setItem('profileImage', firstReal).catch(() => {});
+            if (uid) {
+              AsyncStorage.setItem(`user_profile_photo_${String(uid)}`, firstReal).catch(() => {});
+            }
+          } else {
+            AsyncStorage.removeItem('profileImage').catch(() => {});
+            if (uid) {
+              AsyncStorage.removeItem(`user_profile_photo_${String(uid)}`).catch(() => {});
+            }
+          }
         }
       }
 
