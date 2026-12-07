@@ -391,7 +391,7 @@ const ContactDetails: React.FC<ContactDetailsProps> = ({
     }
   }, [isDisconnected, myTgStatus?.telegramUsername, storedTelegram, telegramUsername, setTelegramUsername]);
 
-  // When returning from Telegram app to Amara, automatically refresh status
+  // When returning from Telegram app to Adorelle, automatically refresh status
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {

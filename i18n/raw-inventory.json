@@ -27,7 +27,7 @@
       "file": "src/components/HomeTabComponents/HomeHeader.tsx",
       "line": 136,
       "kind": "jsx",
-      "text": "Amara",
+      "text": "Adorelle",
       "count": 11,
       "files": [
         "src/components/HomeTabComponents/HomeHeader.tsx",
@@ -455,7 +455,7 @@
       "file": "src/components/ProfileTabComponents/AllRightsReserved.tsx",
       "line": 10,
       "kind": "jsx",
-      "text": "2025 © Amara app. All rights reserved. v. 4.2.2",
+      "text": "2025 © Adorelle app. All rights reserved. v. 4.2.2",
       "count": 1,
       "files": [
         "src/components/ProfileTabComponents/AllRightsReserved.tsx"
@@ -631,7 +631,7 @@
       "file": "src/components/ProfileTabComponents/ProfileSettings/ContactDetails.tsx",
       "line": 418,
       "kind": "jsx",
-      "text": "Enter your Telegram username to connect with the Amara Telegram bot:",
+      "text": "Enter your Telegram username to connect with the Adorelle Telegram bot:",
       "count": 2,
       "files": [
         "src/components/ProfileTabComponents/ProfileSettings/ContactDetails.tsx",
@@ -1016,7 +1016,7 @@
       "file": "src/components/ProfileTabComponents/ViewMyProfile/UserDetails.tsx",
       "line": 702,
       "kind": "jsx",
-      "text": "Blocking this user will prevent them from seeing your profile or contacting you on Amara.",
+      "text": "Blocking this user will prevent them from seeing your profile or contacting you on Adorelle.",
       "count": 1,
       "files": [
         "src/components/ProfileTabComponents/ViewMyProfile/UserDetails.tsx"
@@ -1036,7 +1036,7 @@
       "file": "src/components/ProfileTabComponents/ViewMyProfile/UserDetails.tsx",
       "line": 717,
       "kind": "jsx",
-      "text": "Thank you for helping us keep Amara a safe and welcoming space for everyone.",
+      "text": "Thank you for helping us keep Adorelle a safe and welcoming space for everyone.",
       "count": 1,
       "files": [
         "src/components/ProfileTabComponents/ViewMyProfile/UserDetails.tsx"
@@ -2031,7 +2031,7 @@
       "file": "src/components/SubscriptionModal.tsx",
       "line": 631,
       "kind": "jsx",
-      "text": "Get Amara Premium",
+      "text": "Get Adorelle Premium",
       "count": 1,
       "files": [
         "src/components/SubscriptionModal.tsx"
@@ -2301,7 +2301,7 @@
       "file": "src/components/SubscriptionModal.tsx",
       "line": 442,
       "kind": "fallback",
-      "text": "AMARA User",
+      "text": "ADORELLE User",
       "count": 2,
       "files": [
         "src/components/SubscriptionModal.tsx"
@@ -2331,7 +2331,7 @@
       "file": "src/components/SubscriptionModal.tsx",
       "line": 465,
       "kind": "tpl",
-      "text": "AMARA {selectedPlanId} Plan",
+      "text": "ADORELLE {selectedPlanId} Plan",
       "count": 1,
       "files": [
         "src/components/SubscriptionModal.tsx"
@@ -3106,7 +3106,7 @@
       "file": "src/screens/ProfileTab/HowToUseScreen.tsx",
       "line": 134,
       "kind": "jsx",
-      "text": "How Amara Works",
+      "text": "How Adorelle Works",
       "count": 1,
       "files": [
         "src/screens/ProfileTab/HowToUseScreen.tsx"
@@ -3246,7 +3246,7 @@
       "file": "src/screens/ProfileTab/HowToUseScreen.tsx",
       "line": 263,
       "kind": "jsx",
-      "text": "Common questions about using the Amara dating platform.",
+      "text": "Common questions about using the Adorelle dating platform.",
       "count": 1,
       "files": [
         "src/screens/ProfileTab/HowToUseScreen.tsx"
@@ -3376,7 +3376,7 @@
       "file": "src/screens/ProfileTab/HowToUseScreen.tsx",
       "line": 47,
       "kind": "prop:description",
-      "text": "Amara is completely free for all female members. You will never be asked to pay for invitations, membership, or chatting.",
+      "text": "Adorelle is completely free for all female members. You will never be asked to pay for invitations, membership, or chatting.",
       "count": 1,
       "files": [
         "src/screens/ProfileTab/HowToUseScreen.tsx"
@@ -3456,7 +3456,7 @@
       "file": "src/screens/ProfileTab/HowToUseScreen.tsx",
       "line": 82,
       "kind": "prop:answer",
-      "text": "Amara follows a private luxury model. Many successful, ambitious men value discretion. By hiding male profiles from the public feed, your identity remains private until you choose to invite someone.",
+      "text": "Adorelle follows a private luxury model. Many successful, ambitious men value discretion. By hiding male profiles from the public feed, your identity remains private until you choose to invite someone.",
       "count": 1,
       "files": [
         "src/screens/ProfileTab/HowToUseScreen.tsx"
@@ -3486,7 +3486,7 @@
       "file": "src/screens/ProfileTab/HowToUseScreen.tsx",
       "line": 104,
       "kind": "prop:answer",
-      "text": "Amara strictly prohibits compensated dating, sugar arrangements, prostitution, or any financial exchange between members. Accounts violating these standards are banned permanently.",
+      "text": "Adorelle strictly prohibits compensated dating, sugar arrangements, prostitution, or any financial exchange between members. Accounts violating these standards are banned permanently.",
       "count": 1,
       "files": [
         "src/screens/ProfileTab/HowToUseScreen.tsx"
@@ -3777,7 +3777,7 @@
       "file": "src/screens/ProfileTab/PrivacyPolicyScreen.tsx",
       "line": 38,
       "kind": "jsx",
-      "text": "Welcome to Amara. We respect your privacy and are committed to protecting your personal data. This privacy policy will inform you as to how we look after your personal data when you visit our application and tell you about your privacy rights and how the law protects you.",
+      "text": "Welcome to Adorelle. We respect your privacy and are committed to protecting your personal data. This privacy policy will inform you as to how we look after your personal data when you visit our application and tell you about your privacy rights and how the law protects you.",
       "count": 1,
       "files": [
         "src/screens/ProfileTab/PrivacyPolicyScreen.tsx"
@@ -3897,7 +3897,7 @@
       "file": "src/screens/ProfileTab/PrivacyPolicyScreen.tsx",
       "line": 58,
       "kind": "jsx",
-      "text": "By accessing the Amara application, you are agreeing to be bound by these terms of service and all applicable laws.",
+      "text": "By accessing the Adorelle application, you are agreeing to be bound by these terms of service and all applicable laws.",
       "count": 1,
       "files": [
         "src/screens/ProfileTab/PrivacyPolicyScreen.tsx"
@@ -3907,7 +3907,7 @@
       "file": "src/screens/ProfileTab/PrivacyPolicyScreen.tsx",
       "line": 62,
       "kind": "jsx",
-      "text": "Permission is granted to use materials on Amara's app for personal, non-commercial transitory viewing only.",
+      "text": "Permission is granted to use materials on Adorelle's app for personal, non-commercial transitory viewing only.",
       "count": 1,
       "files": [
         "src/screens/ProfileTab/PrivacyPolicyScreen.tsx"
@@ -4037,7 +4037,7 @@
       "file": "src/screens/ProfileTab/ProfileScreen.tsx",
       "line": 256,
       "kind": "jsx",
-      "text": "Amara v5.1.10",
+      "text": "Adorelle v5.1.10",
       "count": 1,
       "files": [
         "src/screens/ProfileTab/ProfileScreen.tsx"
@@ -4087,7 +4087,7 @@
       "file": "src/screens/ProfileTab/ProfileScreen.tsx",
       "line": 204,
       "kind": "attr:label",
-      "text": "How To Use Amara",
+      "text": "How To Use Adorelle",
       "count": 2,
       "files": [
         "src/screens/ProfileTab/ProfileScreen.tsx"
@@ -4400,7 +4400,7 @@
       "file": "src/screens/RequestsTab/RequestsInboxScreen.tsx",
       "line": 302,
       "kind": "jsx",
-      "text": "You only see men who invite you. At Amara men approach you first, just like the old days.",
+      "text": "You only see men who invite you. At Adorelle men approach you first, just like the old days.",
       "count": 1,
       "files": [
         "src/screens/RequestsTab/RequestsInboxScreen.tsx"
@@ -4677,7 +4677,7 @@
       "file": "src/screens/onboarding/ConnectTelegramScreen.tsx",
       "line": 196,
       "kind": "jsx",
-      "text": "Connect Telegram to receive notifications and messages through the Amara Telegram bot.",
+      "text": "Connect Telegram to receive notifications and messages through the Adorelle Telegram bot.",
       "count": 1,
       "files": [
         "src/screens/onboarding/ConnectTelegramScreen.tsx"

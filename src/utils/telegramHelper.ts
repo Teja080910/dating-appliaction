@@ -73,7 +73,7 @@ export const getAmaraBotUsername = async (): Promise<string> => {
 };
 
 /**
- * Open the official Amara Telegram Bot directly.
+ * Open the official Adorelle Telegram Bot directly.
  * Accepts either:
  * - A full bot link (e.g. "https://t.me/amara_dating_bot?start=3205e528bcdb4f83ad44adefca1eae57")
  * - A bot username (e.g. "amara_dating_bot" or "@amara_dating_bot")
@@ -140,7 +140,7 @@ export interface TelegramMatchNotificationParams {
 }
 
 /**
- * Dispatches an automated match notification via the Amara Telegram Bot,
+ * Dispatches an automated match notification via the Adorelle Telegram Bot,
  * delivering the female's connected profile and contact details (WhatsApp & Telegram)
  * directly to the male user's Telegram.
  */
@@ -170,7 +170,7 @@ export const dispatchTelegramMatchNotification = async (
 
   let messageText = `🎉 *Interest Accepted!* 🎉\n\n`;
   messageText += `Congratulations! 🎉\n`;
-  messageText += `Your interest request has been accepted by *${femaleName}* on Amara! ❤️\n\n`;
+  messageText += `Your interest request has been accepted by *${femaleName}* on Adorelle! ❤️\n\n`;
   messageText += `👤 *Profile Details:*\n`;
   messageText += `• Name: *${femaleName}* ✅\n`;
   if (ageLoc) messageText += `• Age & City: *${ageLoc}*\n`;
@@ -184,9 +184,9 @@ export const dispatchTelegramMatchNotification = async (
     if (displayPhone) messageText += `📱 *WhatsApp:* ${displayPhone} (https://wa.me/${digitsPhone})\n`;
   }
 
-  messageText += `\n_You can now view her full profile and start a conversation on the Amara App._`;
+  messageText += `\n_You can now view her full profile and start a conversation on the Adorelle App._`;
 
-  // 1. Try sending to Amara Telegram Bot webhook server (port 9396)
+  // 1. Try sending to Adorelle Telegram Bot webhook server (port 9396)
   const webhookUrls = [
     'http://168.144.95.58:9396/notify-match',
     'http://localhost:9396/notify-match',

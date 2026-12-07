@@ -1,4 +1,4 @@
-package com.datingapp
+package com.ADORELLE
 
 import android.content.res.Configuration
 import expo.modules.ApplicationLifecycleDispatcher
@@ -55,7 +55,7 @@ class MainApplication : Application(), ReactApplication {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       val notificationManager = getSystemService(NotificationManager::class.java) ?: return
       val channels = listOf(
-        Triple("amara_default_channel", "Amara Notifications", "Notifications for date proposals, matches, and messages"),
+        Triple("amara_default_channel", "Adorelle Notifications", "Notifications for date proposals, matches, and messages"),
         Triple("fcm_fallback_notification_channel", "General Alerts", "General application alerts and notifications"),
         Triple("default", "Default", "Default notification channel")
       )

@@ -10,7 +10,7 @@ import AppContext from '../../context/CreateGlobalStateContext';
 import UserCard from './UserCard';
 import { getUserId } from '../../utils/sessionHelper';
 import { isSameUserId } from '../../utils/session';
-import { getSavedSearchFilters, getLocalBlockedUsers, getLocalDeletedAccounts } from '../../utils/types/AsyncStorage';
+import { getSavedSearchFilters, getLocalBlockedUsers, getLocalDeletedAccounts, isAgeFilterExplicit } from '../../utils/types/AsyncStorage';
 import { Colors, Spacing, useTheme } from '../../theme';
 import { useResponsive } from '../../utils/responsive';
 import { resolveProfileDistance, resolveProfileDistanceKm, filterByRadius } from '../../utils/distanceHelper';
@@ -38,7 +38,7 @@ const hasActiveSearchFilters = (saved: any): boolean => {
     saved.showMe === 'straight_man' ||
     saved.showMe === 'both' ||
     (Array.isArray(saved.gender) && (saved.gender.includes(t('home.userlist.male')) || saved.gender.length > 1)) ||
-    (saved.minAge !== undefined && (saved.minAge > 18 || saved.maxAge !== 40)) ||
+    isAgeFilterExplicit(saved) ||
     (saved.minHeight !== undefined && (saved.minHeight > 120 || saved.maxHeight < 200)) ||
     (Array.isArray(saved.bodyType) && saved.bodyType.length > 0) ||
     (Array.isArray(saved.appearance) && saved.appearance.length > 0) ||
@@ -85,17 +85,21 @@ export const matchesSearchFilters = (
       ? numericAge
       : null;
 
-  const rawMinAge = savedFilters.minAge;
-  const rawMaxAge = savedFilters.maxAge;
-  const hasMinAge = rawMinAge !== undefined && rawMinAge !== null && rawMinAge !== '' && Number.isFinite(Number(rawMinAge));
-  const hasMaxAge = rawMaxAge !== undefined && rawMaxAge !== null && rawMaxAge !== '' && Number.isFinite(Number(rawMaxAge));
+  // Age only applies when the user actually changed the range. The default
+  // slider values must not narrow other filter results.
+  if (isAgeFilterExplicit(savedFilters)) {
+    const rawMinAge = savedFilters.minAge;
+    const rawMaxAge = savedFilters.maxAge;
+    const hasMinAge = rawMinAge !== undefined && rawMinAge !== null && rawMinAge !== '' && Number.isFinite(Number(rawMinAge));
+    const hasMaxAge = rawMaxAge !== undefined && rawMaxAge !== null && rawMaxAge !== '' && Number.isFinite(Number(rawMaxAge));
 
-  // If an age filter is active, profiles with no known age can't be verified to
-  // match it, so exclude them rather than guessing an age.
-  if ((hasMinAge || hasMaxAge) && pAge === null) return false;
-  if (pAge !== null) {
-    if (hasMinAge && pAge < Number(rawMinAge)) return false;
-    if (hasMaxAge && pAge > Number(rawMaxAge)) return false;
+    // If an age filter is active, profiles with no known age can't be verified
+    // to match it, so exclude them rather than guessing an age.
+    if ((hasMinAge || hasMaxAge) && pAge === null) return false;
+    if (pAge !== null) {
+      if (hasMinAge && pAge < Number(rawMinAge)) return false;
+      if (hasMaxAge && pAge > Number(rawMaxAge)) return false;
+    }
   }
 
   // 2. Height

@@ -1,5 +1,5 @@
 /**
- * Strong password validation utility for Amara dating app.
+ * Strong password validation utility for Adorelle dating app.
  * Aligns client-side form validations and error handling with backend strong password policies.
  */
 

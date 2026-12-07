@@ -245,7 +245,7 @@ const ForgotPasswordScreen = ({ navigation }: any) => {
     );
   };
 
-  // STEP 1: Screenshot 2 layout (Full Theme Gradient with Amara Logo)
+  // STEP 1: Screenshot 2 layout (Full Theme Gradient with Adorelle Logo)
   if (step === 1) {
     return (
       <View style={styles.container}>
@@ -273,7 +273,7 @@ const ForgotPasswordScreen = ({ navigation }: any) => {
 
                 {/* Main Content Area (Brand + Form unified) */}
                 <View style={styles.mainContent}>
-                  {/* Official Amara Brand Title */}
+                  {/* Official Adorelle Brand Title */}
                   <View style={styles.brandContainer}>
                     <Text style={styles.brandTitle}>{t('home.homeheader.amara')}</Text>
                     <Text style={styles.pageHeading}>{t('auth.forgotpasswordscreen.reset_password')}</Text>
@@ -349,7 +349,7 @@ const ForgotPasswordScreen = ({ navigation }: any) => {
           </SafeAreaView>
         </LinearGradient>
 
-        {/* Floating Bottom Toast with Small Amara Logo */}
+        {/* Floating Bottom Toast with Small Adorelle Logo */}
         {errorToastVisible && (
           <Animated.View
             style={[
@@ -385,7 +385,7 @@ const ForgotPasswordScreen = ({ navigation }: any) => {
     );
   }
 
-  // STEP 2: Consistent Glambu Layout with Amara Theme
+  // STEP 2: Consistent Glambu Layout with Adorelle Theme
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
@@ -563,7 +563,7 @@ const ForgotPasswordScreen = ({ navigation }: any) => {
         </SafeAreaView>
       </LinearGradient>
 
-      {/* Floating Bottom Toast with Small Amara Logo */}
+      {/* Floating Bottom Toast with Small Adorelle Logo */}
       {errorToastVisible && (
         <Animated.View
           style={[

@@ -172,7 +172,7 @@ const ResetLocationScreen: React.FC = () => {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Location Icon Badge with Amara Signature Gradient */}
+        {/* Top Location Icon Badge with Adorelle Signature Gradient */}
         <LinearGradient
           colors={[themeColors.primary, themeColors.secondary]}
           start={{ x: 0, y: 0 }}
@@ -241,7 +241,7 @@ const ResetLocationScreen: React.FC = () => {
           </Text>
         </View>
 
-        {/* Reset Location Action Button with Amara Gradient */}
+        {/* Reset Location Action Button with Adorelle Gradient */}
         <TouchableOpacity
           style={[styles.resetButtonWrapper, loading && { opacity: 0.7 }]}
           onPress={handleResetLocation}

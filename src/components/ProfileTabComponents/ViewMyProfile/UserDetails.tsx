@@ -1174,8 +1174,8 @@ const UserDetails: React.FC<UserDetailsProps> = ({
           {Boolean(resolvedProfile?.smoke || profile?.smoke || (isOwnProfile && selectedSmoking)) && (
             <DetailPill icon="smoking" text={normalizeSmoke(resolvedProfile?.smoke || profile?.smoke || (isOwnProfile ? selectedSmoking : '')) || capitalizeLabel(normalizeTextValue(resolvedProfile?.smoke || profile?.smoke, isOwnProfile ? (selectedSmoking || '') : '')) || ''} />
           )}
-          {Boolean(resolvedProfile?.englishLevel || profile?.englishLevel || (isOwnProfile && englishSkillLevel)) && (
-            <DetailPill text={t('profile.userdetails.english_fluency', { capitalizeLabel: normalizeEnglishLevel(resolvedProfile?.englishLevel || profile?.englishLevel) || (isOwnProfile ? (CANONICAL_ENGLISH_LEVELS[englishSkillLevel] || 'Medium') : 'Medium') })} />
+          {Boolean(resolvedProfile?.englishLevel || profile?.englishLevel || (isOwnProfile && Number(englishSkillLevel) >= 0)) && (
+            <DetailPill text={t('profile.userdetails.english_fluency', { capitalizeLabel: normalizeEnglishLevel(resolvedProfile?.englishLevel || profile?.englishLevel) || (isOwnProfile && Number(englishSkillLevel) >= 0 ? (CANONICAL_ENGLISH_LEVELS[englishSkillLevel] || '') : '') })} />
           )}
           {Boolean(resolvedProfile?.kids || resolvedProfile?.kidCount || profile?.kids || profile?.kidCount || (isOwnProfile && (selectedKids || localKids))) && (
             <DetailPill

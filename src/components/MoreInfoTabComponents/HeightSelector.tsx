@@ -12,7 +12,9 @@ const HeightSelector = () => {
   const { height, setHeight, tempHeight, setTempHeight } = useContext(AppContext);
   const [dragHeight, setDragHeight] = React.useState<number | null>(null);
 
-  const effectiveHeight = Number(dragHeight ?? height ?? tempHeight ?? 171);
+  const rawHeight = Number(dragHeight ?? height ?? tempHeight);
+  const hasSelectedHeight = Number.isFinite(rawHeight) && rawHeight > 0;
+  const effectiveHeight = hasSelectedHeight ? rawHeight : 171;
 
   return (
     <View style={styles.container}>
@@ -21,7 +23,11 @@ const HeightSelector = () => {
         <View style={styles.textColumn}>
           <Text style={[styles.title, { color: themeColors.text }]}>{t('more_info.heightselector.your_height')}</Text>
           <Text style={[styles.valueText, { color: themeColors.textSecondary }]}>
-            {effectiveHeight} cm
+            {hasSelectedHeight
+              ? t('more_info.heightselector.cm', { currentHeight: effectiveHeight })
+              : t('more_info.heightselector.select_your_height', {
+                  defaultValue: 'Select your height',
+                })}
           </Text>
         </View>
       </View>

@@ -6,7 +6,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getUserId } from '../utils/sessionHelper';
 import { clearFullSession } from '../utils/session';
 import { MAX_PROFILE_IMAGES } from '../api/useImages';
-import { getSavedSearchFilters, clearSavedSearchFilters, getActiveFilterCount } from '../utils/types/AsyncStorage';
+import { getSavedSearchFilters, clearSavedSearchFilters, getActiveFilterCount, isAgeFilterExplicit } from '../utils/types/AsyncStorage';
 import { getThemeColors, Colors } from '../theme/colors';
 import { mockStore } from '../mock/mockStore';
 import { USE_MOCK } from '../environment/ApiConfig';
@@ -66,8 +66,8 @@ const GlobalStateProvider = ({ children }: any) => {
 
   // ================= PROFILE =================
   const [date, setDate] = useState(new Date(2004, 9, 7));
-  const [height, setHeight] = useState(165);
-  const [tempHeight, setTempHeight] = useState(165);
+  const [height, setHeight] = useState(0);
+  const [tempHeight, setTempHeight] = useState(0);
 
   const [selectedAppearance, setSelectedAppearance] = useState<string | null>(null);
   const [selectedBodyType, setSelectedBodyType] = useState<string | null>(null);
@@ -78,7 +78,7 @@ const GlobalStateProvider = ({ children }: any) => {
   const [selectedLookingFor, setSelectedLookingFor] = useState<string[]>([]);
   const [selectedKids, setSelectedKids] = useState<string | null>(null);
   const [selectedNetWorth, setSelectedNetWorth] = useState<string | null>(null);
-  const [englishSkillLevel, setEnglishSkillLevel] = useState(0);
+  const [englishSkillLevel, setEnglishSkillLevel] = useState(-1);
 
   const [profileText, setProfileText] = useState('');
   const [profileImage, setProfileImage] = useState<string | null>(null);
@@ -681,7 +681,11 @@ const GlobalStateProvider = ({ children }: any) => {
       const targetId = customUserId ?? authUserId ?? (await getUserId());
       const savedFilters = await getSavedSearchFilters(targetId);
       if (savedFilters) {
-        if (savedFilters.minAge !== undefined && savedFilters.maxAge !== undefined) {
+        if (
+          isAgeFilterExplicit(savedFilters) &&
+          savedFilters.minAge !== undefined &&
+          savedFilters.maxAge !== undefined
+        ) {
           setAgeRange([savedFilters.minAge, savedFilters.maxAge]);
         }
         if (savedFilters.maxDistanceKm !== undefined) {
@@ -825,6 +829,8 @@ const GlobalStateProvider = ({ children }: any) => {
       setUsername('');
       setPhoneNumber('');
       setDate(new Date());
+      setHeight(0);
+      setTempHeight(0);
       setProfileText('');
       setGender(null);
       setSelected(null);
@@ -837,7 +843,7 @@ const GlobalStateProvider = ({ children }: any) => {
       setSelectedLookingFor([]);
       setSelectedKids(null);
       setSelectedNetWorth(null);
-      setEnglishSkillLevel(0);
+      setEnglishSkillLevel(-1);
       setVerifiedSelfie(false);
 
       // Reset search settings so the next account starts clean.

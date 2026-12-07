@@ -364,7 +364,7 @@ export const useConnection = (userId?: string | number) => {
           await mockStore.sendMockEmail({
             userId: String(currentUid),
             toEmail: storedEmail || `${currentUid}@amara.com`,
-            subject: 'Invitation Sent on Amara',
+            subject: 'Invitation Sent on Adorelle',
             body: 'Your dating invitation has been sent successfully. You will receive an update once she accepts.',
             type: 'PENDING_INVITE_REMINDER',
           });
@@ -627,7 +627,7 @@ export const useConnection = (userId?: string | number) => {
           await mockStore.sendMockEmail({
             userId: String(currentUid),
             toEmail: storedEmail || `${currentUid}@amara.com`,
-            subject: 'Connection Approved on Amara',
+            subject: 'Connection Approved on Adorelle',
             body: 'You approved a connection request. Your Telegram handle has been shared with your match.',
             type: 'PENDING_INVITE_REMINDER',
           });

@@ -208,7 +208,7 @@ const RegisterScreen = ({ navigation }: any) => {
       setContextPhoneNumber('');
       setGender(null);
       setDate(new Date(2004, 9, 7));
-      setHeight(165);
+      setHeight(0);
       setSelectedAppearance(null);
       setSelectedBodyType(null);
       setSelectedLanguages([]);
@@ -216,7 +216,7 @@ const RegisterScreen = ({ navigation }: any) => {
       setSelectedSmoking(null);
       setSelectedDrinking(null);
       setSelectedLookingFor([]);
-      setEnglishSkillLevel(0);
+      setEnglishSkillLevel(-1);
       setProfileText('');
       setImages(Array(6).fill(null));
       setIsSubscribed?.(false);
@@ -394,7 +394,7 @@ const RegisterScreen = ({ navigation }: any) => {
 
               {/* Main Content Area (Brand + Form unified) */}
               <View style={styles.mainContent}>
-                {/* Official Amara Brand Title */}
+                {/* Official Adorelle Brand Title */}
                 <View style={styles.brandContainer}>
                   <Text style={styles.brandTitle}>{t('home.homeheader.amara')}</Text>
                   <Text style={styles.pageHeading}>{t('auth.registerscreen.create_your_account')}</Text>
@@ -580,7 +580,7 @@ const RegisterScreen = ({ navigation }: any) => {
         </SafeAreaView>
       </LinearGradient>
 
-      {/* Floating Bottom Toast with Small Amara Logo */}
+      {/* Floating Bottom Toast with Small Adorelle Logo */}
       {errorToastVisible && (
         <Animated.View
           style={[

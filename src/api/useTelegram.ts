@@ -293,7 +293,7 @@ export const extractBotUsername = (payload: unknown): string => {
 };
 
 /**
- * Fetch the Amara Telegram Bot Name dynamically from the backend,
+ * Fetch the Adorelle Telegram Bot Name dynamically from the backend,
  * with multi-endpoint fallback, obsolete cache purging, and local AsyncStorage caching.
  */
 export const fetchAmaraBotName = async (): Promise<string> => {

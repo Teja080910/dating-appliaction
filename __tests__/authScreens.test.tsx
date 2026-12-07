@@ -76,7 +76,7 @@ describe('Auth & Onboarding Redesigned Screens', () => {
     });
     expect(tree).toBeDefined();
     const str = JSON.stringify(tree.toJSON());
-    expect(str).toContain('Amara');
+    expect(str).toContain('ADORELLE');
     expect(str).toContain('Log in to your account');
     expect(str).toContain('Forgot Password?');
   });
@@ -88,7 +88,7 @@ describe('Auth & Onboarding Redesigned Screens', () => {
     });
     expect(tree).toBeDefined();
     const str = JSON.stringify(tree.toJSON());
-    expect(str).toContain('Amara');
+    expect(str).toContain('ADORELLE');
     expect(str).toContain('Reset Password');
   });
 

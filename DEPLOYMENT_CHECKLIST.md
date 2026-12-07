@@ -1,8 +1,8 @@
-# AMARA Dating App — Deployment Checklist
+# ADORELLE Dating App — Deployment Checklist
 
-App Name: **AMARA**  
-Package: `com.datingapp`  
-Backend URL: `http://165.22.218.70:9395`
+App Name: **ADORELLE**  
+Package: `com.ADORELLE`  
+Backend URL: `http://berrybloomer.com:9395`
 
 ---
 
@@ -18,7 +18,7 @@ Backend URL: `http://165.22.218.70:9395`
 ## 2. Firebase Setup (MISSING — CRITICAL)
 
 - [ ] Firebase project create karo: https://console.firebase.google.com
-- [ ] Android app add karo with package name: `com.datingapp`
+- [ ] Android app add karo with package name: `com.ADORELLE`
 - [ ] `google-services.json` download karke `android/app/` folder mein daalo
 - [ ] iOS ke liye `GoogleService-Info.plist` download karke `ios/DatingApp/` mein daalo
 - [ ] Firebase Messaging (Push Notifications) enable karo Firebase console mein
@@ -44,7 +44,7 @@ Backend URL: `http://165.22.218.70:9395`
 ## 4. iOS Release Build
 
 - [ ] Apple Developer Account chahiye ($99/year)
-- [ ] Xcode mein Bundle ID set karo: `com.datingapp`
+- [ ] Xcode mein Bundle ID set karo: `com.ADORELLE`
 - [ ] Provisioning Profile aur Certificate banao
 - [ ] `pod install` run karo `ios/` folder mein
 - [ ] Archive build karo Xcode se

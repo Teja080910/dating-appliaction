@@ -543,7 +543,7 @@ const LoginScreen = ({ navigation, route }: any) => {
 
               {/* Main Content Area (Brand + Form unified) */}
               <View style={styles.mainContent}>
-                {/* Official Amara Brand Title */}
+                {/* Official Adorelle Brand Title */}
                 <View style={styles.brandContainer}>
                   <Text style={styles.brandTitle}>{t('home.homeheader.amara')}</Text>
                   <Text style={styles.pageHeading}>{t('auth.loginscreen.log_in_to_your_account')}</Text>

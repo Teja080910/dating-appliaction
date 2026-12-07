@@ -111,7 +111,7 @@ export const reverseGeocodeCoordinates = async (
   const nominatim = await fetchJsonWithTimeout(
     `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14&addressdetails=1`,
     4000,
-    { 'User-Agent': 'AmaraApp/1.0' },
+    { 'User-Agent': 'AdorelleApp/1.0' },
   );
   const address = nominatim?.address;
   if (address) {

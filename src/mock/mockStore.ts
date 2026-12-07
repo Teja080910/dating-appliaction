@@ -309,7 +309,7 @@ class MockStore {
             {
               id: 1,
               userId: 'usr_man_101',
-              title: 'Welcome to AMARA',
+              title: 'Welcome to ADORELLE',
               message: 'Your profile has been created successfully.',
               read: false,
               type: 'SYSTEM',
@@ -343,7 +343,7 @@ class MockStore {
         {
           id: 1,
           userId: 'usr_man_101',
-          title: 'Welcome to AMARA',
+          title: 'Welcome to ADORELLE',
           message: 'Your profile has been created successfully.',
           read: false,
           type: 'SYSTEM',
@@ -1520,8 +1520,8 @@ class MockStore {
       await this.sendMockEmail({
         userId: receiverId,
         toEmail: receiverEmail,
-        subject: `New invitation from ${senderProfile?.displayName || 'a member'} on Amara`,
-        body: `Hi ${receiverProfile?.displayName || 'there'},\n\n${senderProfile?.displayName || 'Someone'} (${senderProfile?.currentCity || 'India'}) has sent you a dating invitation on Amara.\n\nOpen the app or your Telegram to review their profile and reply.\n\nBest regards,\nThe Amara Team`,
+        subject: `New invitation from ${senderProfile?.displayName || 'a member'} on Adorelle`,
+        body: `Hi ${receiverProfile?.displayName || 'there'},\n\n${senderProfile?.displayName || 'Someone'} (${senderProfile?.currentCity || 'India'}) has sent you a dating invitation on Adorelle.\n\nOpen the app or your Telegram to review their profile and reply.\n\nBest regards,\nThe Adorelle Team`,
         type: 'PENDING_INVITE_REMINDER',
       });
     } catch {}
@@ -1610,8 +1610,8 @@ class MockStore {
       await this.sendMockEmail({
         userId: req.senderId,
         toEmail: senderEmail,
-        subject: `It's a Match! ${receiverProfile?.displayName || 'Your match'} accepted your request on Amara 🎉`,
-        body: `Hi ${senderProfile?.displayName || 'there'},\n\nGreat news! ${receiverProfile?.displayName || 'Your match'} accepted your connection request on Amara.\n\nYou can now connect directly via Telegram: @${receiverProfile?.telegramUsername || 'amara_member'}\n\nBest regards,\nThe Amara Team`,
+        subject: `It's a Match! ${receiverProfile?.displayName || 'Your match'} accepted your request on Adorelle 🎉`,
+        body: `Hi ${senderProfile?.displayName || 'there'},\n\nGreat news! ${receiverProfile?.displayName || 'Your match'} accepted your connection request on Adorelle.\n\nYou can now connect directly via Telegram: @${receiverProfile?.telegramUsername || 'amara_member'}\n\nBest regards,\nThe Adorelle Team`,
         type: 'PENDING_INVITE_REMINDER',
       });
     } catch {}
@@ -1809,8 +1809,8 @@ class MockStore {
         await this.sendMockEmail({
           userId,
           toEmail: user.email,
-          subject: `Your Amara ${plan.name} Subscription Confirmation`,
-          body: `Hi ${user.name || 'Member'},\n\nThank you for subscribing to Amara ${plan.name}. Your subscription is now active until ${endDate.toDateString()}.\n\nReceipt ID: ${orderId}\nAmount: ₹${plan.price}\n\nBest regards,\nThe Amara Team`,
+          subject: `Your Adorelle ${plan.name} Subscription Confirmation`,
+          body: `Hi ${user.name || 'Member'},\n\nThank you for subscribing to Adorelle ${plan.name}. Your subscription is now active until ${endDate.toDateString()}.\n\nReceipt ID: ${orderId}\nAmount: ₹${plan.price}\n\nBest regards,\nThe Adorelle Team`,
           type: 'SUBSCRIPTION',
         });
       }

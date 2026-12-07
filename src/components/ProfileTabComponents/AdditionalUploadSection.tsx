@@ -311,7 +311,7 @@ const AdditionalUploadSection = () => {
     if (isApi) {
       const headers: Record<string, string> = {
         'ngrok-skip-browser-warning': '69420',
-        'User-Agent': 'AMARA-App',
+        'User-Agent': 'ADORELLE-App',
       };
       if (authToken) {
         headers.Authorization = `Bearer ${authToken}`;

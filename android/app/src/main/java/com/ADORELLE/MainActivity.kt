@@ -1,4 +1,4 @@
-package com.datingapp
+package com.ADORELLE
 
 import expo.modules.ReactActivityDelegateWrapper
 import android.os.Bundle;

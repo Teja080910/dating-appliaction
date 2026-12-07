@@ -306,7 +306,10 @@ const MoreInfoScreen = () => {
       setLoading(true);
 
       const englishLevels = ['Basic', 'Medium', 'Good', 'Very Good'];
-      const englishLevelStr = englishLevels[Number(englishSkillLevel)] || 'Basic';
+      const hasSelectedEnglishLevel = Number(englishSkillLevel) >= 0;
+      const englishLevelStr = hasSelectedEnglishLevel
+        ? englishLevels[Number(englishSkillLevel)] || ''
+        : '';
       const languageStr = filterSupportedLanguages(selectedLanguages).join(', ');
       const lookingForStr = (Array.isArray(selectedLookingFor) ? selectedLookingFor : [])
         .filter((item) => item && !HIDDEN_LOOKING_FOR_VALUES.has(String(item).trim().toLowerCase()))
@@ -339,7 +342,7 @@ const MoreInfoScreen = () => {
         ['@amara_smoking', selectedSmoking || ''],
         ['@amara_looking_for', JSON.stringify(selectedLookingFor || [])],
         ['@amara_languages', JSON.stringify(selectedLanguages || [])],
-        ['@amara_english_level', String(englishSkillLevel ?? 0)],
+        ['@amara_english_level', hasSelectedEnglishLevel ? String(englishSkillLevel) : ''],
         ['@amara_kid_count', selectedKids || ''],
         ['@amara_net_worth', selectedNetWorth || ''],
       ]);

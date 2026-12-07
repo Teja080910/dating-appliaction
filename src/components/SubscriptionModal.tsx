@@ -307,7 +307,7 @@ const normalizeOrderResponse = (orderData: any) => {
       normalizeTextValue(orderData?.name) ||
       normalizeTextValue(dataPayload?.name) ||
       normalizeTextValue(orderPayload?.name) ||
-      'AMARA',
+      'ADORELLE',
     description:
       normalizeTextValue(orderData?.description) ||
       normalizeTextValue(dataPayload?.description) ||

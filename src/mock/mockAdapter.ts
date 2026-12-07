@@ -153,7 +153,7 @@ export const handleMockRequest = async (
       );
     }
     if (isUnderage(body.dob, body.age)) {
-      throw createMockError(config, 400, 'You must be at least 18 years old to use AMARA.', 'AGE_RESTRICTION');
+      throw createMockError(config, 400, 'You must be at least 18 years old to use ADORELLE.', 'AGE_RESTRICTION');
     }
 
     const { otp, sessionId } = mockStore.createOtp(identifier);
@@ -212,8 +212,8 @@ export const handleMockRequest = async (
       mockStore.sendMockEmail({
         userId: user.userId,
         toEmail: user.email,
-        subject: `Welcome to Amara, ${user.name || 'Member'}! 💜`,
-        body: `Hi ${user.name || 'there'},\n\nWelcome to Amara! Your account has been verified successfully.\n\nComplete your profile and start discovering meaningful connections.\n\nBest regards,\nThe Amara Team`,
+        subject: `Welcome to Adorelle, ${user.name || 'Member'}! 💜`,
+        body: `Hi ${user.name || 'there'},\n\nWelcome to Adorelle! Your account has been verified successfully.\n\nComplete your profile and start discovering meaningful connections.\n\nBest regards,\nThe Adorelle Team`,
         type: 'SECURITY',
       }).catch(() => {});
     }
@@ -580,7 +580,7 @@ export const handleMockRequest = async (
     const currentStoreUserId = await mockStore.getCurrentUserId();
     const targetUserId = body.userId || queryParams.userId || currentStoreUserId || 'usr_man_101';
     if (isUnderage(body.dob, body.age)) {
-      throw createMockError(config, 400, 'You must be at least 18 years old to use AMARA.', 'AGE_RESTRICTION');
+      throw createMockError(config, 400, 'You must be at least 18 years old to use ADORELLE.', 'AGE_RESTRICTION');
     }
     const updated = await mockStore.saveProfile({ ...body, userId: targetUserId });
     return createMockResponse(config, 200, {
@@ -1132,7 +1132,7 @@ export const handleMockRequest = async (
       throw createMockError(
         config,
         400,
-        `The Telegram handle @${telegramUsername} is already linked to another Amara account.`
+        `The Telegram handle @${telegramUsername} is already linked to another Adorelle account.`
       );
     }
 
@@ -1547,7 +1547,7 @@ export const handleMockRequest = async (
   // GET /privacy/details
   if (method === 'GET' && url.includes('/privacy/details')) {
     return createMockResponse(config, 200, {
-      policy: 'AMARA is committed to protecting your privacy. We never share your phone number or contact info before mutual agreement.',
+      policy: 'ADORELLE is committed to protecting your privacy. We never share your phone number or contact info before mutual agreement.',
     });
   }
 

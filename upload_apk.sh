@@ -2,7 +2,7 @@
 set -e
 
 # ========================================================
-# 🚀 FAST AMARA APK BUILD & UPLOAD SCRIPT
+# 🚀 FAST ADORELLE APK BUILD & UPLOAD SCRIPT
 # ========================================================
 
 SKIP_BUILD=false
@@ -71,10 +71,10 @@ if [ "$SKIP_BUILD" = false ]; then
     $GRADLE_CMD
     cd "$ROOT_DIR"
 
-    # Copy to root Amara-Release.apk
+    # Copy to root ADORELLE-Release.apk
     if [ -f "$APK_PATH" ]; then
-        cp "$APK_PATH" "Amara-Release.apk"
-        echo "✅ Copied fresh APK to Amara-Release.apk"
+        cp "$APK_PATH" "ADORELLE-Release.apk"
+        echo "✅ Copied fresh APK to ADORELLE-Release.apk"
     fi
 else
     echo "⚡ Skipping build, uploading current APK..."

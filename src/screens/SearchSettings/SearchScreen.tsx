@@ -38,6 +38,7 @@ import {
   clearSavedSearchFilters,
   getActiveFilterCount,
   getLocalDeletedAccounts,
+  isAgeFilterExplicit,
 } from '../../utils/types/AsyncStorage';
 import { isDeletedProfile } from '../../components/HomeTabComponents/UserList';
 import { t, useTranslation } from '../../i18n';
@@ -96,6 +97,7 @@ const SearchScreen = ({ navigation }: any) => {
   const [filters, setFilters] = React.useState<any>(() => ({
     minAge: ageRange?.[0] ?? 18,
     maxAge: ageRange?.[1] ?? 40,
+    hasExplicitAge: false,
     maxDistanceKm: Math.min(Math.max(Number(distanceRange) || 50, 5), 200),
     worldwide: isChecked || false,
     gender:
@@ -136,6 +138,7 @@ const SearchScreen = ({ navigation }: any) => {
             englishLevel: saved.englishLevel || prev.englishLevel,
             ethnicity: savedEthnicity.length > 0 ? savedEthnicity : prev.ethnicity,
             lookingFor: saved.lookingFor || prev.lookingFor,
+            hasExplicitAge: isAgeFilterExplicit(saved),
             gender:
               saved.gender ||
               (saved.showMe === 'both'
@@ -157,7 +160,11 @@ const SearchScreen = ({ navigation }: any) => {
           if (saved.smoke !== undefined) setSmokeFilter(saved.smoke);
           if (saved.showMe) setShowMe(saved.showMe);
 
-          if (saved.minAge !== undefined && saved.maxAge !== undefined) {
+          if (
+            isAgeFilterExplicit(saved) &&
+            saved.minAge !== undefined &&
+            saved.maxAge !== undefined
+          ) {
             setAgeRange([saved.minAge, saved.maxAge]);
           }
           const savedRadius = saved.maxDistanceKm ?? saved.searchRadius ?? saved.radius;
@@ -237,9 +244,11 @@ const SearchScreen = ({ navigation }: any) => {
         size: 100,
       };
 
+      const ageExplicit = isAgeFilterExplicit(filters);
       const filterToPersist = {
-        minAge: filters.minAge,
-        maxAge: effectiveMaxAge,
+        minAge: ageExplicit ? filters.minAge : undefined,
+        maxAge: ageExplicit ? effectiveMaxAge : undefined,
+        hasExplicitAge: ageExplicit,
         maxDistanceKm: filters.maxDistanceKm,
         searchRadius: filters.maxDistanceKm,
         radius: filters.maxDistanceKm,
@@ -317,6 +326,7 @@ const SearchScreen = ({ navigation }: any) => {
     setFilters({
       minAge: 18,
       maxAge: 40,
+      hasExplicitAge: false,
       maxDistanceKm: 50,
       worldwide: false,
       gender: [t('home.userlist.female')],
@@ -453,7 +463,12 @@ const SearchScreen = ({ navigation }: any) => {
           <AgeRangeSlider
             onChange={(min: number, max: number) => {
               setAgeRange([min, max]);
-              setFilters((prev: any) => ({ ...prev, minAge: min, maxAge: max }));
+              setFilters((prev: any) => ({
+                ...prev,
+                minAge: min,
+                maxAge: max,
+                hasExplicitAge: true,
+              }));
             }}
           />
 

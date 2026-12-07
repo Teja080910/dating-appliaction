@@ -9,8 +9,8 @@
     "start": "react-native start",
     "test": "jest",
     "postinstall": "patch-package",
-    "build:apk": "cd android && ./gradlew assembleRelease --no-daemon && cp app/build/outputs/apk/release/app-release.apk ../Amara-Release.apk && cd ..",
-    "build:apk:clean": "cd android && ./gradlew clean assembleRelease --no-daemon && cp app/build/outputs/apk/release/app-release.apk ../Amara-Release.apk && cd ..",
+    "build:apk": "cd android && ./gradlew assembleRelease --no-daemon && cp app/build/outputs/apk/release/app-release.apk ../ADORELLE-Release.apk && cd ..",
+    "build:apk:clean": "cd android && ./gradlew clean assembleRelease --no-daemon && cp app/build/outputs/apk/release/app-release.apk ../ADORELLE-Release.apk && cd ..",
     "upload": "./upload_apk.sh",
     "upload:apk": "./upload_apk.sh",
     "upload:only": "./upload_apk.sh --skip-build"

@@ -128,7 +128,7 @@ const UserCard = ({
           uri: safeImage,
           headers: {
             'ngrok-skip-browser-warning': '69420',
-            'User-Agent': 'AMARA-App',
+            'User-Agent': 'ADORELLE-App',
             ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
           },
         }

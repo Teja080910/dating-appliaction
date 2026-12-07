@@ -142,6 +142,8 @@ const OTPScreen = ({ navigation, route }: any) => {
     setSelectedKids,
     setSelectedNetWorth,
     setEnglishSkillLevel,
+    setHeight,
+    setTempHeight,
   } = useContext(AppContext);
 
   const { sendRegisterOtp, verifyRegisterOtp, login } = useAuth();
@@ -243,7 +245,9 @@ const OTPScreen = ({ navigation, route }: any) => {
     setSelectedLookingFor?.([]);
     setSelectedKids?.(null);
     setSelectedNetWorth?.(null);
-    setEnglishSkillLevel?.(0);
+    setEnglishSkillLevel?.(-1);
+    setHeight?.(0);
+    setTempHeight?.(0);
 
     const targetUserId = verifyData?.userId || verifyData?.user?.userId || verifyData?.user?.id;
     const targetToken = verifyData?.token || verifyData?.data?.token;

@@ -3,6 +3,26 @@ import { getAbsoluteUrl } from '../api/apiClient';
 import { isDeletedPhotoUri } from './imageHelpers';
 
 /**
+ * Every tombstone key that can belong to this user. The app has used several
+ * userId formats (user code, digits only), so read/write all variants plus the
+ * global key.
+ */
+export const getPhotoTombstoneKeys = (uid?: string | null): string[] => {
+  const clean = String(uid ?? '').trim();
+  const digits = clean.replace(/\D/g, '');
+  const withoutUsrPrefix = clean.replace(/^usr[_-]/i, '');
+
+  const keys = new Set<string>();
+  if (clean) keys.add(`deleted_photos_${clean}`);
+  if (withoutUsrPrefix && withoutUsrPrefix !== clean) {
+    keys.add(`deleted_photos_${withoutUsrPrefix}`);
+  }
+  if (digits && digits !== clean) keys.add(`deleted_photos_${digits}`);
+  keys.add('deleted_image_uris');
+  return Array.from(keys);
+};
+
+/**
  * Reads the per-user and global photo deletion tombstones.
  *
  * Onboarding removals write to both keys when a userId is available and only
@@ -11,10 +31,7 @@ import { isDeletedPhotoUri } from './imageHelpers';
 export const readDeletedPhotoUris = async (
   uid?: string | null,
 ): Promise<string[]> => {
-  const keys = [
-    uid ? `deleted_photos_${String(uid)}` : null,
-    'deleted_image_uris',
-  ].filter(Boolean) as string[];
+  const keys = getPhotoTombstoneKeys(uid);
 
   const combined = new Set<string>();
   for (const key of keys) {

@@ -34,6 +34,7 @@ import { verifySingleProfilePhoto } from '../../../api/useFaceValidation';
 import { getAuthSession, isResolvedApiUserId, isSameUserId } from '../../../utils/session';
 import { getAuthToken, getUserId } from '../../../utils/sessionHelper';
 import { isVerifiedSelfieUri } from '../../../utils/verifiedSelfie';
+import { getPhotoTombstoneKeys, readDeletedPhotoUris } from '../../../utils/photoTombstones';
 import { useAlert } from '../../AlertModal';
 import { requestPermissions } from '../../../utils/types/permission';
 import { t, useTranslation } from '../../../i18n';
@@ -57,7 +58,7 @@ const GridPhoto = React.memo(
               uri,
               headers: {
                 'ngrok-skip-browser-warning': '69420',
-                'User-Agent': 'AMARA-App',
+                'User-Agent': 'ADORELLE-App',
                 ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
               },
             }
@@ -109,6 +110,7 @@ const ProfilePhotoGrid: React.FC<ProfilePhotoGridProps> = ({
   const [selfieVerifiedFlag, setSelfieVerifiedFlag] = useState(false);
 
   const hasUserEdited = useRef(false);
+  const operationVersionRef = useRef(0);
   const isInitRef = useRef(false);
   const hasHydratedFromInitial = useRef(false);
   const activeUserKeyRef = useRef<string | null>(null);
@@ -232,22 +234,7 @@ const ProfilePhotoGrid: React.FC<ProfilePhotoGridProps> = ({
 
   const getDeletedUris = useCallback(async (activeUid?: string | null) => {
     try {
-      const keys = [
-        activeUid ? `deleted_photos_${activeUid}` : null,
-        'deleted_image_uris',
-      ].filter(Boolean) as string[];
-
-      const combined = new Set<string>();
-      for (const key of keys) {
-        const raw = await AsyncStorage.getItem(key);
-        const list = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(list)) {
-          list.forEach((item) => {
-            if (typeof item === 'string' && item.trim()) combined.add(item);
-          });
-        }
-      }
-      return Array.from(combined);
+      return await readDeletedPhotoUris(activeUid);
     } catch {
       return [];
     }
@@ -256,17 +243,21 @@ const ProfilePhotoGrid: React.FC<ProfilePhotoGridProps> = ({
   const recordDeletedUri = useCallback(async (uri: string | null | undefined, activeUid?: string | null) => {
     if (!uri) return;
     try {
-      const key = activeUid ? `deleted_photos_${activeUid}` : 'deleted_image_uris';
-      const raw = await AsyncStorage.getItem(key);
-      const list: string[] = raw ? JSON.parse(raw) : [];
+      const keys = getPhotoTombstoneKeys(activeUid);
       const abs = getAbsoluteUrl(uri);
       const filename = getFilenameFromUrl(uri);
       const isGeneric = ['photo.jpg', 'image.jpg', 'default.jpg'].includes((filename || '').toLowerCase());
+      const additions = [uri, abs, !isGeneric ? filename : ''].filter(Boolean) as string[];
 
-      if (!list.includes(uri)) list.push(uri);
-      if (abs && !list.includes(abs)) list.push(abs);
-      if (filename && !isGeneric && !list.includes(filename)) list.push(filename);
-      await AsyncStorage.setItem(key, JSON.stringify(list));
+      for (const key of keys) {
+        const raw = await AsyncStorage.getItem(key);
+        const list: string[] = raw ? JSON.parse(raw) : [];
+        const next = Array.isArray(list) ? list : [];
+        additions.forEach((item) => {
+          if (!next.includes(item)) next.push(item);
+        });
+        await AsyncStorage.setItem(key, JSON.stringify(next));
+      }
     } catch {}
   }, []);
 
@@ -443,6 +434,9 @@ const ProfilePhotoGrid: React.FC<ProfilePhotoGridProps> = ({
   const handleSelectSource = async (source: 'gallery' | 'camera') => {
     setShowAddPhotoModal(false);
     const index = selectedSlotIndex ?? 0;
+    // Any newer upload should prevent an earlier failed delete from restoring
+    // the old server gallery over the replacement photo.
+    operationVersionRef.current += 1;
     const activeUid = localUserId || (await resolveActiveUserId());
     if (activeUid && !localUserId) {
       setLocalUserId(activeUid);
@@ -580,26 +574,30 @@ const ProfilePhotoGrid: React.FC<ProfilePhotoGridProps> = ({
                 // Await persisting updated list to storage so any readers see the latest state
                 await saveStoredUserPhotos(activeUid, updated);
 
-                // Scrub uploaded image URIs and filenames from deleted photo tombstones
+                // Scrub the uploaded image's URI/filename from every tombstone
+                // key. The backend can reuse the old slot filename, so a stale
+                // tombstone would otherwise hide the replacement photo.
                 const scrubTargets = [asset.uri, newUrl, finalUrl].filter(Boolean) as string[];
-                for (const targetUri of scrubTargets) {
-                  const targetFilename = getFilenameFromUrl(targetUri);
-                  if (activeUid) {
-                    try {
-                      const stored = await AsyncStorage.getItem(`deleted_photos_${activeUid}`);
-                      if (stored) {
-                        const parsed = JSON.parse(stored);
-                        if (Array.isArray(parsed)) {
-                          const filtered = parsed.filter((item: any) => {
-                            const itemUri = typeof item === 'string' ? item : item?.uri || '';
-                            const itemFn = getFilenameFromUrl(itemUri);
-                            return itemUri !== targetUri && (!targetFilename || itemFn !== targetFilename);
-                          });
-                          await AsyncStorage.setItem(`deleted_photos_${activeUid}`, JSON.stringify(filtered));
-                        }
-                      }
-                    } catch {}
-                  }
+                const tombstoneKeys = getPhotoTombstoneKeys(activeUid);
+                for (const key of tombstoneKeys) {
+                  try {
+                    const stored = await AsyncStorage.getItem(key);
+                    if (!stored) continue;
+                    const parsed = JSON.parse(stored);
+                    if (!Array.isArray(parsed)) continue;
+                    const filtered = parsed.filter((item: any) => {
+                      const itemUri = typeof item === 'string' ? item : item?.uri || '';
+                      const itemFn = getFilenameFromUrl(itemUri);
+                      return !scrubTargets.some((targetUri) => {
+                        const targetFilename = getFilenameFromUrl(targetUri);
+                        return (
+                          itemUri === targetUri ||
+                          (targetFilename && itemFn === targetFilename)
+                        );
+                      });
+                    });
+                    await AsyncStorage.setItem(key, JSON.stringify(filtered));
+                  } catch {}
                 }
 
                 if (activeUid) {
@@ -710,6 +708,8 @@ const ProfilePhotoGrid: React.FC<ProfilePhotoGridProps> = ({
     const targetUri = currentList[index];
     if (!targetUri) return;
 
+    const deleteOperationVersion = ++operationVersionRef.current;
+
     // 1. Instant optimistic update: remove immediately so UI changes with 0ms lag
     const remainingPhotos = currentList.filter((item, i) => i !== index && Boolean(item)) as string[];
     const nextSlots: (string | null)[] = [...remainingPhotos];
@@ -761,7 +761,7 @@ const ProfilePhotoGrid: React.FC<ProfilePhotoGridProps> = ({
       ...allRemaining.map((item) => getAbsoluteUrl(item) || ''),
     ].filter(Boolean));
 
-    const keysToClean = uid ? [`deleted_photos_${uid}`, 'deleted_image_uris'] : ['deleted_image_uris'];
+    const keysToClean = getPhotoTombstoneKeys(uid);
     for (const key of keysToClean) {
       try {
         const raw = await AsyncStorage.getItem(key);
@@ -842,6 +842,11 @@ const ProfilePhotoGrid: React.FC<ProfilePhotoGridProps> = ({
             }
           },
           onError: (err: any) => {
+            if (deleteOperationVersion !== operationVersionRef.current) {
+              // A newer upload/delete happened; do not overwrite the grid with
+              // the stale server gallery.
+              return;
+            }
             console.warn('[ProfilePhotoGrid] Delete image server error:', err);
             const serverMessage =
               err?.response?.data?.message ||
@@ -854,6 +859,9 @@ const ProfilePhotoGrid: React.FC<ProfilePhotoGridProps> = ({
             if (uid) {
               getAllImagesRef.current(uid, {
                 onSuccess: (data: any) => {
+                  if (deleteOperationVersion !== operationVersionRef.current) {
+                    return;
+                  }
                   const mapped = mapImagesToSlots(data, TOTAL_SLOTS);
                   setImageMap(mapped.imageIdByIndex);
                   setServerImages(mapped.normalized);

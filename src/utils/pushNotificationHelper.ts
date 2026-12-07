@@ -318,7 +318,7 @@ export const showForegroundNotificationToast = (remoteMessage: any) => {
       rawNotif.title ||
       rawData.title ||
       rawData.heading ||
-      'Amara Notification';
+      'Adorelle Notification';
 
     const body =
       rawNotif.body ||

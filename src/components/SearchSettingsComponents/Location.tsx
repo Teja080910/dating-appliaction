@@ -761,7 +761,7 @@ const Location: React.FC<LocationProps> = ({ onNearMeSelected }) => {
                 </ScrollView>
               )}
 
-              {/* Amara Gradient FAB (+) Button */}
+              {/* Adorelle Gradient FAB (+) Button */}
               <TouchableOpacity
                 style={styles.fabButton}
                 activeOpacity={0.85}
@@ -834,7 +834,7 @@ const Location: React.FC<LocationProps> = ({ onNearMeSelected }) => {
                   </Text>
                   <Text style={styles.mapAttribution}>© OpenStreetMap contributors</Text>
 
-                  {/* Amara Gradient Save & Set Active Button */}
+                  {/* Adorelle Gradient Save & Set Active Button */}
                   <TouchableOpacity
                     style={styles.saveActiveButton}
                     activeOpacity={0.85}
@@ -1106,7 +1106,7 @@ const createStyles = (themeColors: ThemeColors, isDark: boolean) =>
       maxWidth: 160,
     },
 
-    // FAB Button with Amara Gradient
+    // FAB Button with Adorelle Gradient
     fabButton: {
       position: "absolute",
       right: 20,

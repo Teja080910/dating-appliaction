@@ -849,7 +849,7 @@ const ViewMyProfileScreen = () => {
               uri: cleanUrl,
               headers: {
                 'ngrok-skip-browser-warning': '69420',
-                'User-Agent': 'AMARA-App',
+                'User-Agent': 'ADORELLE-App',
                 ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
               },
             }
@@ -899,7 +899,9 @@ const ViewMyProfileScreen = () => {
       ? selectedLookingFor.filter(Boolean).join(", ")
       : normalizeTextValue(selectedLookingFor);
     const contextEnglishLevel =
-      CANONICAL_ENGLISH_LEVELS[englishSkillLevel] || 'Medium';
+      Number(englishSkillLevel) >= 0
+        ? CANONICAL_ENGLISH_LEVELS[englishSkillLevel] || ''
+        : '';
     const contextPrimaryImage =
       dedupeImageUris([profileImageUrl, profileImage, contextImages]).find(
         (uri) => !isVerifiedSelfieUri(uri, verifiedSelfieUri),
@@ -1390,7 +1392,7 @@ const ViewMyProfileScreen = () => {
                           uri: cleanUrl!,
                           headers: {
                             'ngrok-skip-browser-warning': '69420',
-                            'User-Agent': 'AMARA-App',
+                            'User-Agent': 'ADORELLE-App',
                             ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
                           },
                         }

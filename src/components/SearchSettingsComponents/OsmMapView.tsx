@@ -292,7 +292,7 @@ const OsmMapView: React.FC<OsmMapViewProps> = ({
             key={tile.key}
             source={{
               uri: tile.uri,
-              headers: { 'User-Agent': 'AmaraApp/1.0 (location picker)' },
+              headers: { 'User-Agent': 'AdorelleApp/1.0 (location picker)' },
             }}
             style={[styles.tile, { left: tile.left, top: tile.top }]}
             onLoad={handleTileLoad}

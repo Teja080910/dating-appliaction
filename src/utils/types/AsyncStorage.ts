@@ -110,17 +110,34 @@ export interface SavedSearchFilters {
   onlyOnline?: boolean;
   sortBy?: string;
   hasExplicitDistance?: boolean;
+  hasExplicitAge?: boolean;
   nearMe?: boolean;
 }
+
+/**
+ * Age is a special case: the screen always has a default slider range, so we
+ * must only apply it when the user actually changed it. Legacy filters that
+ * stored the old defaults (40/55/100) are treated as not explicit.
+ */
+export const isAgeFilterExplicit = (
+  filters?: SavedSearchFilters | null,
+): boolean => {
+  if (!filters) return false;
+  if (filters.hasExplicitAge === true) return true;
+  if (filters.hasExplicitAge === false) return false;
+
+  const min = Number(filters.minAge);
+  const max = Number(filters.maxAge);
+  const minExplicit = Number.isFinite(min) && min > 18;
+  const maxExplicit = Number.isFinite(max) && ![40, 55, 100].includes(max);
+  return minExplicit || maxExplicit;
+};
 
 export const getActiveFilterCount = (filters?: SavedSearchFilters | null): number => {
   if (!filters) return 0;
   let count = 0;
 
-  if (
-    (filters.minAge !== undefined && filters.minAge > 18) ||
-    (filters.maxAge !== undefined && filters.maxAge !== 40)
-  ) {
+  if (isAgeFilterExplicit(filters)) {
     count++;
   }
 

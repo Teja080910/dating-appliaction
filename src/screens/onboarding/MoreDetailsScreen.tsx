@@ -289,8 +289,12 @@ const MoreDetailsScreen = ({ navigation }: any) => {
       );
 
       // Store canonical values so profile display and Search Settings match.
+      // Do not invent values for fields the user did not select.
       const englishLevels = ['Basic', 'Medium', 'Good', 'Very Good'];
-      const englishLevelStr = englishLevels[englishSkillLevel || 0] || 'Basic';
+      const hasSelectedEnglishLevel = Number(englishSkillLevel) >= 0;
+      const englishLevelStr = hasSelectedEnglishLevel
+        ? englishLevels[Number(englishSkillLevel)] || ''
+        : '';
       const ethnicityStr = normalizeEthnicity(selectedEthinicity);
 
       const storedSelfie = (await AsyncStorage.getItem('@selfie_verified')) === 'true';
@@ -311,14 +315,14 @@ const MoreDetailsScreen = ({ navigation }: any) => {
         // the birthday one day earlier for users in timezones ahead of UTC.
         dob: formatDateToDobString(safeDate),
         language: filterSupportedLanguages(selectedLanguages).join(', '),
-        appearance: normalizeTextValue(selectedAppearance, t('profile.userdetails.attractive')),
-        bodyType: normalizeTextValue(selectedBodyType, t('profile.userdetails.slim')),
-        height: Number(height) || 165,
+        appearance: selectedAppearance || '',
+        bodyType: selectedBodyType || '',
+        height: Number(height) || 0,
         englishLevel: englishLevelStr,
-        ethnicity: normalizeTextValue(ethnicityStr, t('profile.userdetails.other')),
-        lookingFor: normalizeJoinedValues(selectedLookingFor, t('profile.userdetails.relationship')),
-        smoke: normalizeTextValue(selectedSmoking, t('profile.userdetails.no')),
-        drink: normalizeTextValue(selectedDrinking, t('profile.userdetails.no')),
+        ethnicity: ethnicityStr,
+        lookingFor: normalizeJoinedValues(selectedLookingFor, ''),
+        smoke: selectedSmoking || '',
+        drink: selectedDrinking || '',
         kidCount: selectedKids || '',
         kids: selectedKids || '',
         netWorth: selectedNetWorth || '',
@@ -344,7 +348,7 @@ const MoreDetailsScreen = ({ navigation }: any) => {
         language: filterSupportedLanguages(selectedLanguages).join(', '),
         appearance: selectedAppearance || '',
         bodyType: selectedBodyType || '',
-        height: Number(height) || 165,
+        height: Number(height) || 0,
         englishLevel: englishLevelStr,
         ethnicity: ethnicityStr,
         kidCount: selectedKids || '',
@@ -352,7 +356,7 @@ const MoreDetailsScreen = ({ navigation }: any) => {
       };
 
       const prefsPayload = {
-        lookingFor: normalizeJoinedValues(selectedLookingFor, t('profile.userdetails.relationship')),
+        lookingFor: normalizeJoinedValues(selectedLookingFor, ''),
         smoke: selectedSmoking || '',
         drink: selectedDrinking || '',
         ethnicity: ethnicityStr,
@@ -370,7 +374,7 @@ const MoreDetailsScreen = ({ navigation }: any) => {
         ['bio', profileData.bio],
         ['@onboarding_bio', profileData.bio],
         ['userDob', profileData.dob],
-        ['@amara_height', String(profileData.height)],
+        ['@amara_height', profileData.height > 0 ? String(profileData.height) : ''],
         ['@amara_appearance', selectedAppearance || ''],
         ['@amara_body_type', selectedBodyType || ''],
         ['@amara_ethnicity', ethnicityStr],
@@ -378,7 +382,7 @@ const MoreDetailsScreen = ({ navigation }: any) => {
         ['@amara_drinking', selectedDrinking || ''],
         ['@amara_looking_for', JSON.stringify(selectedLookingFor || [])],
         ['@amara_languages', JSON.stringify(selectedLanguages || [])],
-        ['@amara_english_level', String(englishSkillLevel || 0)],
+        ['@amara_english_level', hasSelectedEnglishLevel ? String(englishSkillLevel) : ''],
         ['@amara_kid_count', selectedKids || ''],
         ['@amara_net_worth', selectedNetWorth || ''],
       ];
