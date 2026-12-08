@@ -1,4 +1,4 @@
-package com.ADORELLE
+package com.berrybloomer.adorelle
 
 import android.content.res.Configuration
 import expo.modules.ApplicationLifecycleDispatcher

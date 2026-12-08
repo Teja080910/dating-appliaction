@@ -1,4 +1,4 @@
-package com.ADORELLE
+package com.berrybloomer.adorelle
 
 import expo.modules.ReactActivityDelegateWrapper
 import android.os.Bundle;

@@ -1,7 +1,7 @@
 # ADORELLE Dating App — Deployment Checklist
 
 App Name: **ADORELLE**  
-Package: `com.ADORELLE`  
+Package: `com.berrybloomer.adorelle`  
 Backend URL: `http://berrybloomer.com:9395`
 
 ---
@@ -18,7 +18,7 @@ Backend URL: `http://berrybloomer.com:9395`
 ## 2. Firebase Setup (MISSING — CRITICAL)
 
 - [ ] Firebase project create karo: https://console.firebase.google.com
-- [ ] Android app add karo with package name: `com.ADORELLE`
+- [ ] Android app add karo with package name: `com.berrybloomer.adorelle`
 - [ ] `google-services.json` download karke `android/app/` folder mein daalo
 - [ ] iOS ke liye `GoogleService-Info.plist` download karke `ios/DatingApp/` mein daalo
 - [ ] Firebase Messaging (Push Notifications) enable karo Firebase console mein
@@ -44,7 +44,7 @@ Backend URL: `http://berrybloomer.com:9395`
 ## 4. iOS Release Build
 
 - [ ] Apple Developer Account chahiye ($99/year)
-- [ ] Xcode mein Bundle ID set karo: `com.ADORELLE`
+- [ ] Xcode mein Bundle ID set karo: `com.berrybloomer.adorelle`
 - [ ] Provisioning Profile aur Certificate banao
 - [ ] `pod install` run karo `ios/` folder mein
 - [ ] Archive build karo Xcode se
