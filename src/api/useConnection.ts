@@ -740,6 +740,59 @@ export const useConnection = (userId?: string | number) => {
     },
   });
 
+  const restoreDeclined = useMutation({
+    onMutate: async (requestId: number | string) => {
+      const targetId = String(requestId);
+      try {
+        await AsyncStorage.multiRemove([
+          `declined_conn_${targetId}`,
+          `declined_conn_notif_${targetId}`,
+        ]);
+      } catch {}
+
+      const updateToPending = (old: any) => {
+        if (!Array.isArray(old)) return old;
+        return old.map((item: any) =>
+          String(item?.id) === targetId ? { ...item, status: 'PENDING' } : item,
+        );
+      };
+      queryClient.setQueriesData({ queryKey: ['connections-received'] }, updateToPending);
+      queryClient.setQueriesData({ queryKey: ['connections'] }, updateToPending);
+      DeviceEventEmitter.emit('AMARA_CONNECTION_UPDATED');
+    },
+    mutationFn: async (requestId: number | string) => {
+      const resolvedUserId = await resolveBackendUserId();
+      const reqIdStr = String(requestId);
+
+      try {
+        const currentReceived = (queryClient.getQueryData(receivedListKey) as any[]) || [];
+        const match = currentReceived.find((x: any) => String(x?.id) === reqIdStr);
+        if (match) {
+          const sId = String(
+            match.sender?.userId || match.senderId || match.sender?.id || '',
+          );
+          const rId = String(
+            match.receiver?.userId || match.receiverId || match.receiver?.id || resolvedUserId || '',
+          );
+          if (sId && rId) {
+            await AsyncStorage.removeItem(`declined_conn_pair_${sId}_${rId}`);
+          }
+        }
+      } catch {}
+
+      const res = await apiClient.post('/connections/restore-access', {
+        requestId: reqIdStr,
+      });
+      return res.data;
+    },
+    onSuccess: async () => {
+      await refreshQueries();
+    },
+    onError: async () => {
+      await refreshQueries();
+    },
+  });
+
   const cancel = useMutation({
     onMutate: async (requestId: number | string) => {
       const targetId = String(requestId);
@@ -1117,6 +1170,7 @@ export const useConnection = (userId?: string | number) => {
     accept,
     reject,
     decline: reject,
+    restoreDeclined,
     cancel,
     connectionList,
     sentList,

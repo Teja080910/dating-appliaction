@@ -1627,13 +1627,19 @@ class MockStore {
       return rId === target;
     });
     if (index >= 0) {
-      const removed = this.requests[index];
-      this.requests.splice(index, 1);
+      const declined = this.requests[index];
+      declined.status = 'DECLINED';
+      declined.updatedAt = new Date().toISOString();
+      this.requests[index] = declined;
       await AsyncStorage.setItem(REQUESTS_KEY, JSON.stringify(this.requests));
-      await AsyncStorage.setItem(`declined_conn_${removed.id}`, 'true').catch(() => {});
-      await AsyncStorage.removeItem(`accepted_conn_${removed.id}`).catch(() => {});
-      if (removed.senderId && removed.receiverId) {
-        await AsyncStorage.removeItem(`accepted_conn_pair_${removed.senderId}_${removed.receiverId}`).catch(() => {});
+      await AsyncStorage.setItem(`declined_conn_${declined.id}`, 'true').catch(() => {});
+      await AsyncStorage.removeItem(`accepted_conn_${declined.id}`).catch(() => {});
+      if (declined.senderId && declined.receiverId) {
+        await AsyncStorage.setItem(
+          `declined_conn_pair_${declined.senderId}_${declined.receiverId}`,
+          'true',
+        ).catch(() => {});
+        await AsyncStorage.removeItem(`accepted_conn_pair_${declined.senderId}_${declined.receiverId}`).catch(() => {});
       }
       return true;
     }
@@ -1644,8 +1650,18 @@ class MockStore {
     await this.init();
     const req = this.requests.find((r) => String(r.id) === String(requestId));
     if (req) {
+      const status = String(req.status || '').toUpperCase();
+      if (status === 'DECLINED' || status === 'REJECTED') {
+        req.status = 'PENDING';
+      }
       req.accessExpired = false;
       await AsyncStorage.setItem(REQUESTS_KEY, JSON.stringify(this.requests));
+      await AsyncStorage.removeItem(`declined_conn_${req.id}`).catch(() => {});
+      if (req.senderId && req.receiverId) {
+        await AsyncStorage.removeItem(
+          `declined_conn_pair_${req.senderId}_${req.receiverId}`,
+        ).catch(() => {});
+      }
       return req;
     }
     return null;

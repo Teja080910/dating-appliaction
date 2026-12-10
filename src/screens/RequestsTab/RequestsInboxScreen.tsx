@@ -66,13 +66,16 @@ const RequestsInboxScreen: React.FC = () => {
 
   const rawUserGender = (userGender || gender || '').toLowerCase();
   const isUserWoman = rawUserGender.includes('woman') || rawUserGender.includes('female');
-  const { receivedList, accept, reject, refreshAll } = useConnection();
+  const { receivedList, accept, reject, restoreDeclined, refreshAll } = useConnection();
 
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
   const [deletedAccountIds, setDeletedAccountIds] = useState<string[]>([]);
   const [isSelectMode, setIsSelectMode] = useState<boolean>(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
+  const [showRejected, setShowRejected] = useState<boolean>(true);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [bulkDeleteIds, setBulkDeleteIds] = useState<string[]>([]);
 
   useEffect(() => {
     (async () => {
@@ -198,6 +201,42 @@ const RequestsInboxScreen: React.FC = () => {
     });
   }, [currentList, searchQuery]);
 
+  const rejectedRequests = useMemo(
+    () =>
+      dedupeConnections(
+        visibleRequests.filter(
+          (r) =>
+            !hiddenIds.has(String(r.id)) &&
+            (r.status === 'DECLINED' || r.status === 'REJECTED'),
+        ),
+      ),
+    [visibleRequests, hiddenIds],
+  );
+
+  const filteredRejected = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return rejectedRequests;
+    return rejectedRequests.filter((r) => {
+      const sender = r.sender || {};
+      return (sender.displayName || sender.name || '').toLowerCase().includes(q);
+    });
+  }, [rejectedRequests, searchQuery]);
+
+  const displayData = useMemo(() => {
+    const rows: any[] = [...filteredRequests];
+    if (activeTab === 'pending' && rejectedRequests.length > 0) {
+      rows.push({
+        __rejectedHeader: true,
+        count: rejectedRequests.length,
+        expanded: showRejected,
+      });
+      if (showRejected) {
+        rows.push(...filteredRejected.map((item) => ({ ...item, __rejected: true })));
+      }
+    }
+    return rows;
+  }, [filteredRequests, filteredRejected, rejectedRequests.length, activeTab, showRejected]);
+
   const toggleSelectId = (id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -220,43 +259,32 @@ const RequestsInboxScreen: React.FC = () => {
 
   const handleBulkDelete = () => {
     if (selectedIds.size === 0) return;
-    const count = selectedIds.size;
-    Alert.alert(
-      t('sent.sentrequestsscreen.delete_invitations', { defaultValue: 'Delete Invitations' }),
-      t('sent.sentrequestsscreen.delete_confirm', {
-        defaultValue: `Are you sure you want to delete ${count} invitation${count > 1 ? 's' : ''}?`,
-      }),
-      [
-        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
-        {
-          text: t('common.delete', { defaultValue: 'Delete' }),
-          style: 'destructive',
-          onPress: async () => {
-            setIsDeleting(true);
-            try {
-              const toDelete = Array.from(selectedIds);
-              await Promise.allSettled(toDelete.map((id) => reject.mutateAsync(id)));
-              const nextHidden = new Set([...Array.from(hiddenIds), ...toDelete]);
-              setHiddenIds(nextHidden);
-              await AsyncStorage.setItem(
-                '@deleted_invitations',
-                JSON.stringify(Array.from(nextHidden))
-              );
-              setSelectedIds(new Set());
-              setIsSelectMode(false);
-              refreshAll();
-            } catch (err: any) {
-              Alert.alert(
-                t('profile.additionaluploadsection.error', { defaultValue: 'Error' }),
-                getUserFriendlyMessage(err, 'Failed to delete selected invitations.')
-              );
-            } finally {
-              setIsDeleting(false);
-            }
-          },
-        },
-      ]
-    );
+    setBulkDeleteIds(Array.from(selectedIds));
+  };
+
+  const confirmBulkDelete = async () => {
+    if (bulkDeleteIds.length === 0) return;
+    setIsDeleting(true);
+    try {
+      await Promise.allSettled(bulkDeleteIds.map((id) => reject.mutateAsync(id)));
+      const nextHidden = new Set([...Array.from(hiddenIds), ...bulkDeleteIds]);
+      setHiddenIds(nextHidden);
+      await AsyncStorage.setItem(
+        '@deleted_invitations',
+        JSON.stringify(Array.from(nextHidden)),
+      );
+      setSelectedIds(new Set());
+      setIsSelectMode(false);
+      setBulkDeleteIds([]);
+      refreshAll();
+    } catch (err: any) {
+      Alert.alert(
+        t('profile.additionaluploadsection.error', { defaultValue: 'Error' }),
+        getUserFriendlyMessage(err, 'Failed to delete selected invitations.'),
+      );
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const cleanDisplayName = (name?: string) => {
@@ -315,6 +343,46 @@ const RequestsInboxScreen: React.FC = () => {
     }
   };
 
+  const handleDeclineByMistake = async (request: ConnectionRequest) => {
+    const id = String(request.id);
+    if (restoringId) return;
+    setRestoringId(id);
+    try {
+      const result = await restoreDeclined.mutateAsync(id);
+      const resultStatus = String(
+        result?.data?.status || result?.request?.status || '',
+      ).toUpperCase();
+      if (resultStatus === 'DECLINED' || resultStatus === 'REJECTED') {
+        throw new Error('not-restored');
+      }
+      await refreshAll();
+      setShowRejected(true);
+    } catch (err: any) {
+      Alert.alert(
+        t('requests.requestsinboxscreen.could_not_restore', {
+          defaultValue: 'Could not restore invitation',
+        }),
+        getUserFriendlyMessage(
+          err,
+          t('requests.requestsinboxscreen.try_again_later', {
+            defaultValue: 'Please try again in a moment.',
+          }),
+        ),
+      );
+    } finally {
+      setRestoringId(null);
+    }
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeleting) return;
+    setBulkDeleteIds([]);
+  };
+
+  const confirmDeleteModal = () => {
+    void confirmBulkDelete();
+  };
+
   const handleOpenProfile = (item: ConnectionRequest) => {
     const sender = item.sender || {};
     const targetUserId = sender.id || sender.userId || (item as any).senderId;
@@ -358,6 +426,28 @@ const RequestsInboxScreen: React.FC = () => {
   };
 
   const renderCard = ({ item }: { item: ConnectionRequest }) => {
+    if ((item as any).__rejectedHeader) {
+      return (
+        <View style={styles.rejectedHeaderRow}>
+          <TouchableOpacity
+            style={styles.rejectedHeaderBtn}
+            onPress={() => setShowRejected((prev) => !prev)}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.rejectedHeaderText}>
+              {t('requests.requestsinboxscreen.rejected_section', { defaultValue: 'Rejected' })} (
+              {(item as any).count})
+            </Text>
+            <Icon
+              name={(item as any).expanded ? 'chevron-up' : 'chevron-down'}
+              size={20}
+              color={themeColors.textSecondary}
+            />
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
     const sender = item.sender || {};
     const rawPhoto =
       sender.photo ||
@@ -382,6 +472,68 @@ const RequestsInboxScreen: React.FC = () => {
     const senderTg = sender.telegramUsername || '';
     const hasWhatsApp = Boolean(senderPhone);
     const hasTelegram = Boolean(senderTg);
+    const isRejected =
+      Boolean((item as any).__rejected) ||
+      item.status === 'DECLINED' ||
+      item.status === 'REJECTED';
+
+    if (isRejected) {
+      const rejectedDate = item.updatedAt || item.createdAt;
+      const rejectedDateText = rejectedDate
+        ? new Date(rejectedDate).toLocaleDateString('en-GB', {
+            day: 'numeric',
+            month: 'short',
+          })
+        : '';
+      const senderAgeValue = Number(sender.age);
+      const rejectedName =
+        Number.isFinite(senderAgeValue) && senderAgeValue > 0
+          ? `${displayName}, ${senderAgeValue}`
+          : displayName;
+
+      return (
+        <View style={styles.rejectedCard}>
+          <TouchableOpacity
+            style={styles.rejectedCardTop}
+            activeOpacity={0.8}
+            onPress={() => handleOpenProfile(item)}
+          >
+            <Image source={{ uri: photoUrl }} style={styles.avatar} />
+            <View style={styles.cardInfo}>
+              <Text style={styles.nameText} numberOfLines={1}>
+                {rejectedName}
+              </Text>
+              <Text style={styles.rejectedStatusText}>
+                {t('requests.requestsinboxscreen.rejected_section', { defaultValue: 'Rejected' })}
+              </Text>
+            </View>
+            {rejectedDateText ? (
+              <Text style={styles.rejectedDateText}>{rejectedDateText}</Text>
+            ) : null}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.declinedMistakeBtn}
+            activeOpacity={0.8}
+            disabled={restoringId === itemIdStr}
+            accessibilityLabel={t('requests.requestsinboxscreen.declined_by_mistake', {
+              defaultValue: 'Declined by mistake?',
+            })}
+            onPress={() => void handleDeclineByMistake(item)}
+          >
+            {restoringId === itemIdStr ? (
+              <ActivityIndicator size="small" color={themeColors.primary} />
+            ) : (
+              <Text style={styles.declinedMistakeText}>
+                {t('requests.requestsinboxscreen.declined_by_mistake', {
+                  defaultValue: 'Declined by mistake?',
+                })}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      );
+    }
 
     return (
       <TouchableOpacity
@@ -470,6 +622,16 @@ const RequestsInboxScreen: React.FC = () => {
   };
 
   const hasAnyInvitations = requests.some((r) => !hiddenIds.has(String(r.id)));
+  const deleteModalVisible = bulkDeleteIds.length > 0;
+  const deleteModalBusy = isDeleting;
+  const deleteModalTitle =
+    bulkDeleteIds.length > 1
+      ? t('requests.requestsinboxscreen.delete_invites_title', {
+          defaultValue: 'Delete invites?',
+        })
+      : t('requests.requestsinboxscreen.delete_invite_title', {
+          defaultValue: 'Delete invite?',
+        });
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -581,7 +743,9 @@ const RequestsInboxScreen: React.FC = () => {
           <Text style={styles.emptyAcceptedTitle}>{t('requests.requestsinboxscreen.you_have_no_accepted_invitations_yet')}</Text>
           <Text style={styles.emptyAcceptedSubtitle}>{t('requests.requestsinboxscreen.you_will_receive_new_invitations_soon')}</Text>
         </View>
-      ) : filteredRequests.length === 0 ? (
+      ) : activeTab === 'pending' &&
+        filteredRequests.length === 0 &&
+        filteredRejected.length === 0 ? (
         <View style={styles.centerBox}>
           <Icon name="email-outline" size={48} color={themeColors.textMuted} style={{ marginBottom: 12 }} />
           <Text style={styles.emptyPendingTitle}>{t('requests.requestsinboxscreen.no_invitations_found')}</Text>
@@ -617,7 +781,7 @@ const RequestsInboxScreen: React.FC = () => {
       ) : (
         <FlatList
           style={styles.list}
-          data={filteredRequests}
+          data={displayData}
           keyExtractor={(item, index) => {
             const id = (item as any)?.id;
             if (id !== undefined && id !== null && String(id).trim() !== '') {
@@ -653,6 +817,51 @@ const RequestsInboxScreen: React.FC = () => {
           }
         />
       )}
+
+      {/* Delete Invitation Confirmation Modal */}
+      <Modal
+        visible={deleteModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={closeDeleteModal}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.deleteModalCard}>
+            <Text style={styles.deleteModalTitle}>{deleteModalTitle}</Text>
+            <Text style={styles.deleteModalSubtitle}>
+              {t('requests.requestsinboxscreen.delete_invite_message', {
+                defaultValue: 'This cannot be undone.',
+              })}
+            </Text>
+            <View style={styles.deleteModalActions}>
+              <TouchableOpacity
+                style={styles.deleteModalConfirmBtn}
+                activeOpacity={0.8}
+                disabled={deleteModalBusy}
+                onPress={confirmDeleteModal}
+              >
+                {deleteModalBusy ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.deleteModalConfirmText}>
+                    {t('common.delete', { defaultValue: 'Delete' })}
+                  </Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.deleteModalCancelBtn}
+                activeOpacity={0.8}
+                disabled={deleteModalBusy}
+                onPress={closeDeleteModal}
+              >
+                <Text style={styles.deleteModalCancelText}>
+                  {t('common.cancel', { defaultValue: 'Cancel' })}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Approval Success Modal */}
       <Modal
@@ -848,6 +1057,113 @@ const createStyles = (colors: any) =>
     },
     cardSelected: {
       backgroundColor: colors.surfaceLight || 'rgba(255, 255, 255, 0.05)',
+    },
+    rejectedHeaderRow: {
+      marginTop: 4,
+      marginBottom: 2,
+    },
+    rejectedHeaderBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 10,
+      paddingHorizontal: 4,
+    },
+    rejectedHeaderText: {
+      color: colors.text,
+      fontSize: 16,
+      fontWeight: '700',
+    },
+    rejectedCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.borderLight || 'rgba(255, 255, 255, 0.08)',
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+    },
+    rejectedCardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    rejectedStatusText: {
+      color: '#EF4444',
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    rejectedDateText: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: '500',
+    },
+    declinedMistakeBtn: {
+      width: '100%',
+      marginTop: 10,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    declinedMistakeText: {
+      color: colors.primary,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    deleteModalCard: {
+      width: '100%',
+      maxWidth: 340,
+      backgroundColor: colors.surface,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: colors.glassBorder,
+      padding: 22,
+    },
+    deleteModalTitle: {
+      color: colors.text,
+      fontSize: 24,
+      fontWeight: '800',
+      marginBottom: 6,
+    },
+    deleteModalSubtitle: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      lineHeight: 21,
+      marginBottom: 20,
+    },
+    deleteModalActions: {
+      width: '100%',
+      gap: 10,
+    },
+    deleteModalConfirmBtn: {
+      width: '100%',
+      paddingVertical: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 24,
+      backgroundColor: '#D92D3A',
+    },
+    deleteModalConfirmText: {
+      color: '#FFFFFF',
+      fontSize: 16,
+      fontWeight: '700',
+    },
+    deleteModalCancelBtn: {
+      width: '100%',
+      paddingVertical: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: 'transparent',
+    },
+    deleteModalCancelText: {
+      color: colors.text,
+      fontSize: 16,
+      fontWeight: '700',
     },
     selectCheckboxWrap: {
       marginRight: 10,

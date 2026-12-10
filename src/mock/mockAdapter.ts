@@ -1088,13 +1088,18 @@ export const handleMockRequest = async (
   // POST /connections/restore-access
   if (method === 'POST' && url.includes('/connections/restore-access')) {
     const requestId = body.requestId || queryParams.requestId;
+    let restored: any = null;
     if (requestId) {
-      await mockStore.restoreAccess(String(requestId));
+      restored = await mockStore.restoreAccess(String(requestId));
     }
     return createMockResponse(config, 200, {
       status: 'success',
       message: 'Access restored successfully!',
-      data: { id: requestId, accessExpired: false },
+      data: {
+        id: requestId,
+        status: restored?.status,
+        accessExpired: false,
+      },
     });
   }
 

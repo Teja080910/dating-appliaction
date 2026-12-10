@@ -242,6 +242,27 @@ describe('Comprehensive Mock API Endpoint Coverage', () => {
       expect(res.status).toBe(200);
       expect(res.data.status).toBe('APPROVED');
     });
+
+    test('POST /connections/restore-access restores a declined invitation to pending', async () => {
+      const declineRes = await apiClient.put('/connections/reject', {
+        requestId: 'req_101_201',
+      });
+      expect(declineRes.status).toBe(200);
+
+      const res = await apiClient.post('/connections/restore-access', {
+        requestId: 'req_101_201',
+      });
+      expect(res.status).toBe(200);
+      expect(res.data.data.status).toBe('PENDING');
+
+      const received = await apiClient.get('/connections/received', {
+        params: { userId: 'usr_woman_201' },
+      });
+      const restored = received.data.find(
+        (item: any) => String(item.id) === 'req_101_201',
+      );
+      expect(restored?.status).toBe('PENDING');
+    });
   });
 
   // 5. Telegram Integration
