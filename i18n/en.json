@@ -459,7 +459,7 @@
   "requests.requestsinboxscreen.dating_match": "Dating Match",
   "requests.requestsinboxscreen.rejected": "Rejected {formatted}",
   "requests.requestsinboxscreen.rejected_section": "Rejected",
-  "requests.requestsinboxscreen.declined_by_mistake": "Declined by mistake?",
+  "requests.requestsinboxscreen.declined_by_mistake": "Reconsider",
   "requests.requestsinboxscreen.could_not_restore": "Could not restore invitation",
   "requests.requestsinboxscreen.try_again_later": "Please try again in a moment.",
   "requests.requestsinboxscreen.delete_invite": "Delete invite",

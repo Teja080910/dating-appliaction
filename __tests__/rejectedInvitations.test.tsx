@@ -168,14 +168,14 @@ describe('Rejected invitations', () => {
     expect(texts.some((t) => t.includes('Rejected (1)'))).toBe(true);
     expect(texts.some((t) => t.includes('Maneesh, 37'))).toBe(true);
     expect(texts.some((t) => t === 'Rejected')).toBe(true);
-    expect(texts.some((t) => t.includes('Declined by mistake?'))).toBe(true);
+    expect(texts.some((t) => t.includes('Reconsider'))).toBe(true);
   });
 
-  test('restores a declined invitation when "Declined by mistake?" is pressed', async () => {
+  test('restores a declined invitation when "Reconsider" is pressed', async () => {
     const renderer = await renderScreen();
     const undoButton = renderer.root.findAll(
       (node: any) =>
-        node.props?.accessibilityLabel === 'Declined by mistake?' &&
+        node.props?.accessibilityLabel === 'Reconsider' &&
         typeof node.props?.onPress === 'function',
     )[0];
 

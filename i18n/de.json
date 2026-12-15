@@ -443,7 +443,7 @@
   "requests.requestsinboxscreen.dating_match": "Dating-Match",
   "requests.requestsinboxscreen.rejected": "Abgelehnt {formatted}",
   "requests.requestsinboxscreen.rejected_section": "Abgelehnt",
-  "requests.requestsinboxscreen.declined_by_mistake": "Versehentlich abgelehnt?",
+  "requests.requestsinboxscreen.declined_by_mistake": "Überdenken",
   "requests.requestsinboxscreen.could_not_restore": "Einladung konnte nicht wiederhergestellt werden",
   "requests.requestsinboxscreen.try_again_later": "Bitte versuche es gleich noch einmal.",
   "requests.requestsinboxscreen.delete_invite": "Einladung löschen",

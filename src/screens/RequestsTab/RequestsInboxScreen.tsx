@@ -517,7 +517,7 @@ const RequestsInboxScreen: React.FC = () => {
             activeOpacity={0.8}
             disabled={restoringId === itemIdStr}
             accessibilityLabel={t('requests.requestsinboxscreen.declined_by_mistake', {
-              defaultValue: 'Declined by mistake?',
+              defaultValue: 'Reconsider',
             })}
             onPress={() => void handleDeclineByMistake(item)}
           >
@@ -526,7 +526,7 @@ const RequestsInboxScreen: React.FC = () => {
             ) : (
               <Text style={styles.declinedMistakeText}>
                 {t('requests.requestsinboxscreen.declined_by_mistake', {
-                  defaultValue: 'Declined by mistake?',
+                  defaultValue: 'Reconsider',
                 })}
               </Text>
             )}

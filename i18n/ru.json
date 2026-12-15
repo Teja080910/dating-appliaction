@@ -443,7 +443,7 @@
   "requests.requestsinboxscreen.dating_match": "Совпадение для знакомств",
   "requests.requestsinboxscreen.rejected": "Отклонено {formatted}",
   "requests.requestsinboxscreen.rejected_section": "Отклонено",
-  "requests.requestsinboxscreen.declined_by_mistake": "Отклонили по ошибке?",
+  "requests.requestsinboxscreen.declined_by_mistake": "Пересмотреть",
   "requests.requestsinboxscreen.could_not_restore": "Не удалось восстановить приглашение",
   "requests.requestsinboxscreen.try_again_later": "Пожалуйста, повторите попытку позже.",
   "requests.requestsinboxscreen.delete_invite": "Удалить приглашение",

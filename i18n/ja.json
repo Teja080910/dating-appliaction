@@ -443,7 +443,7 @@
   "requests.requestsinboxscreen.dating_match": "デートマッチ",
   "requests.requestsinboxscreen.rejected": "却下済み {formatted}",
   "requests.requestsinboxscreen.rejected_section": "却下済み",
-  "requests.requestsinboxscreen.declined_by_mistake": "間違えて断りましたか？",
+  "requests.requestsinboxscreen.declined_by_mistake": "再検討する",
   "requests.requestsinboxscreen.could_not_restore": "招待を復元できませんでした",
   "requests.requestsinboxscreen.try_again_later": "しばらくしてからもう一度お試しください。",
   "requests.requestsinboxscreen.delete_invite": "招待を削除",

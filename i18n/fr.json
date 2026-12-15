@@ -443,7 +443,7 @@
   "requests.requestsinboxscreen.dating_match": "Correspondance de rencontre",
   "requests.requestsinboxscreen.rejected": "Refusée {formatted}",
   "requests.requestsinboxscreen.rejected_section": "Refusée",
-  "requests.requestsinboxscreen.declined_by_mistake": "Refusée par erreur ?",
+  "requests.requestsinboxscreen.declined_by_mistake": "Reconsidérer",
   "requests.requestsinboxscreen.could_not_restore": "Impossible de restaurer l'invitation",
   "requests.requestsinboxscreen.try_again_later": "Veuillez réessayer dans un instant.",
   "requests.requestsinboxscreen.delete_invite": "Supprimer l'invitation",

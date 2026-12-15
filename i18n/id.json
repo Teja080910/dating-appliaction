@@ -443,7 +443,7 @@
   "requests.requestsinboxscreen.dating_match": "Match kencan",
   "requests.requestsinboxscreen.rejected": "Ditolak {formatted}",
   "requests.requestsinboxscreen.rejected_section": "Ditolak",
-  "requests.requestsinboxscreen.declined_by_mistake": "Ditolak karena keliru?",
+  "requests.requestsinboxscreen.declined_by_mistake": "Pertimbangkan lagi",
   "requests.requestsinboxscreen.could_not_restore": "Tidak dapat memulihkan undangan",
   "requests.requestsinboxscreen.try_again_later": "Silakan coba lagi sebentar lagi.",
   "requests.requestsinboxscreen.delete_invite": "Hapus undangan",

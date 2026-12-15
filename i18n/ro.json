@@ -443,7 +443,7 @@
   "requests.requestsinboxscreen.dating_match": "Potrivire de întâlnire",
   "requests.requestsinboxscreen.rejected": "Respins {formatted}",
   "requests.requestsinboxscreen.rejected_section": "Respins",
-  "requests.requestsinboxscreen.declined_by_mistake": "Refuzat din greșeală?",
+  "requests.requestsinboxscreen.declined_by_mistake": "Reconsideră",
   "requests.requestsinboxscreen.could_not_restore": "Invitația nu a putut fi restaurată",
   "requests.requestsinboxscreen.try_again_later": "Te rugăm să încerci din nou în curând.",
   "requests.requestsinboxscreen.delete_invite": "Șterge invitația",
