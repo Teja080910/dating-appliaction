@@ -1,4 +1,4 @@
-export const APIURL: string = 'http://berrybloomer.com:9395';
+export const APIURL: string = 'https://adorelle.berrybloomer.com';
 export const FACE_VALIDATION_URL: string = '';
 export const USE_MOCK: boolean = false;
 export const SUPPORT_EMAIL: string = 'khushboo.sharma@berrybloomer.com';
